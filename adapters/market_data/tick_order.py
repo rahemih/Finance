@@ -22,6 +22,18 @@ class TickOrderGate:
         if type(self.max_age_ns) is not int or self.max_age_ns < 0:
             raise ValueError("max_age_ns must be a nonnegative integer")
 
+    def freshness(self, *, now_ns: int) -> TickDecision:
+        """Recheck the last accepted tick without changing its watermark."""
+        if type(now_ns) is not int or now_ns < 0:
+            return TickDecision.INVALID
+        if self.last_event_ns is None or self.last_now_ns is None:
+            return TickDecision.INVALID
+        if now_ns < self.last_now_ns:
+            return TickDecision.INVALID
+        if now_ns < self.last_event_ns or now_ns - self.last_event_ns > self.max_age_ns:
+            return TickDecision.STALE
+        return TickDecision.ACCEPT
+
     def inspect(self, *, sequence: int, event_ns: int, now_ns: int) -> TickDecision:
         if any(type(v) is not int or v < 0 for v in (sequence, event_ns, now_ns)):
             return TickDecision.INVALID
