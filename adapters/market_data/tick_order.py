@@ -17,6 +17,7 @@ class TickOrderGate:
     last_sequence: int | None = None
     last_event_ns: int | None = None
     last_now_ns: int | None = None
+    last_checked_now_ns: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.max_age_ns) is not int or self.max_age_ns < 0:
@@ -28,14 +29,17 @@ class TickOrderGate:
             return TickDecision.INVALID
         if self.last_event_ns is None or self.last_now_ns is None:
             return TickDecision.INVALID
-        if now_ns < self.last_now_ns:
+        if now_ns < max(self.last_now_ns, self.last_checked_now_ns if self.last_checked_now_ns is not None else self.last_now_ns):
             return TickDecision.INVALID
+        self.last_checked_now_ns = now_ns
         if now_ns < self.last_event_ns or now_ns - self.last_event_ns > self.max_age_ns:
             return TickDecision.STALE
         return TickDecision.ACCEPT
 
     def inspect(self, *, sequence: int, event_ns: int, now_ns: int) -> TickDecision:
         if any(type(v) is not int or v < 0 for v in (sequence, event_ns, now_ns)):
+            return TickDecision.INVALID
+        if self.last_checked_now_ns is not None and now_ns < self.last_checked_now_ns:
             return TickDecision.INVALID
         if self.last_now_ns is not None and now_ns < self.last_now_ns:
             return TickDecision.INVALID
@@ -50,4 +54,5 @@ class TickOrderGate:
             if self.last_event_ns is not None and event_ns < self.last_event_ns:
                 return TickDecision.OUT_OF_ORDER
         self.last_sequence, self.last_event_ns, self.last_now_ns = sequence, event_ns, now_ns
+        self.last_checked_now_ns = now_ns
         return TickDecision.ACCEPT
