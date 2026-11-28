@@ -47,3 +47,27 @@ def validate_offset_transition(
             and not offset_change_authorized):
         return OffsetDecision.MISMATCH
     return OffsetDecision.MATCH
+
+
+def validate_broker_clock_sample(
+    *, utc_epoch_s: int, broker_wall_epoch_s: int,
+    previous_declared_offset_minutes: int, current_declared_offset_minutes: int,
+    offset_change_authorized: bool,
+) -> OffsetDecision:
+    """Require both transition authorization and exact wall-clock agreement.
+
+    Never convert timestamps or treat a matching observation as permission to
+    accept an unapproved offset change. Offline, read-only policy primitive.
+    """
+    transition = validate_offset_transition(
+        previous_declared_offset_minutes=previous_declared_offset_minutes,
+        current_declared_offset_minutes=current_declared_offset_minutes,
+        offset_change_authorized=offset_change_authorized,
+    )
+    if transition is not OffsetDecision.MATCH:
+        return transition
+    return validate_broker_offset(
+        utc_epoch_s=utc_epoch_s,
+        broker_wall_epoch_s=broker_wall_epoch_s,
+        declared_offset_minutes=current_declared_offset_minutes,
+    )
