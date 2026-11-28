@@ -4,6 +4,7 @@ import unittest
 from adapters.market_data.broker_clock_offset import (
     OffsetDecision,
     validate_broker_offset,
+    validate_broker_clock_sample,
     validate_offset_transition,
 )
 
@@ -114,6 +115,24 @@ class BrokerClockOffsetTests(unittest.TestCase):
                                                offset_change_authorized=approved),
                     OffsetDecision.INVALID,
                 )
+
+
+    def test_combined_sample_requires_transition_and_wall_clock_agreement(self):
+        utc = 1_800_000_000
+        kwargs = dict(utc_epoch_s=utc, broker_wall_epoch_s=utc + 180 * 60,
+                      previous_declared_offset_minutes=120,
+                      current_declared_offset_minutes=180)
+        # Even a perfectly matching wall time cannot authorize a DST shift.
+        self.assertEqual(validate_broker_clock_sample(
+            **kwargs, offset_change_authorized=False), OffsetDecision.MISMATCH)
+        self.assertEqual(validate_broker_clock_sample(
+            **kwargs, offset_change_authorized=True), OffsetDecision.MATCH)
+        self.assertEqual(validate_broker_clock_sample(
+            **{**kwargs, "broker_wall_epoch_s": utc + 180 * 60 + 1},
+            offset_change_authorized=True), OffsetDecision.MISMATCH)
+        self.assertEqual(validate_broker_clock_sample(
+            **kwargs, offset_change_authorized=1), OffsetDecision.INVALID)
+        self.assertEqual(kwargs["broker_wall_epoch_s"], utc + 180 * 60)
 
 
 if __name__ == "__main__":
