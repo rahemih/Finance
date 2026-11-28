@@ -24,3 +24,26 @@ def validate_broker_offset(
     expected_delta = declared_offset_minutes * 60
     return (OffsetDecision.MATCH if broker_wall_epoch_s - utc_epoch_s == expected_delta
             else OffsetDecision.MISMATCH)
+
+
+def validate_offset_transition(
+    *, previous_declared_offset_minutes: int,
+    current_declared_offset_minutes: int,
+    offset_change_authorized: bool,
+) -> OffsetDecision:
+    """Require explicit authorization for broker UTC-offset changes (e.g. DST).
+
+    This is a synthetic policy check, not a broker entitlement or timestamp
+    conversion. The caller must independently validate each wall-clock sample.
+    """
+    if (type(previous_declared_offset_minutes) is not int
+            or type(current_declared_offset_minutes) is not int
+            or type(offset_change_authorized) is not bool):
+        return OffsetDecision.INVALID
+    if not all(-840 <= value <= 840 for value in
+               (previous_declared_offset_minutes, current_declared_offset_minutes)):
+        return OffsetDecision.INVALID
+    if (previous_declared_offset_minutes != current_declared_offset_minutes
+            and not offset_change_authorized):
+        return OffsetDecision.MISMATCH
+    return OffsetDecision.MATCH
