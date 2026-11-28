@@ -63,6 +63,27 @@ class BrokerClockOffsetTests(unittest.TestCase):
                     OffsetDecision.INVALID,
                 )
 
+    def test_subminute_drift_and_offset_boundary_are_not_rounded(self):
+        utc = 1_800_000_000
+        for drift_seconds in (-1, 1, -59, 59):
+            with self.subTest(drift_seconds=drift_seconds):
+                self.assertEqual(
+                    validate_broker_offset(
+                        utc_epoch_s=utc,
+                        broker_wall_epoch_s=utc + 330 * 60 + drift_seconds,
+                        declared_offset_minutes=330,
+                    ),
+                    OffsetDecision.MISMATCH,
+                )
+        self.assertEqual(
+            validate_broker_offset(
+                utc_epoch_s=utc,
+                broker_wall_epoch_s=utc - 840 * 60,
+                declared_offset_minutes=-840,
+            ),
+            OffsetDecision.MATCH,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
