@@ -4,6 +4,7 @@ import unittest
 from adapters.market_data.broker_clock_offset import (
     OffsetDecision,
     validate_broker_offset,
+    validate_offset_transition,
 )
 
 
@@ -83,6 +84,36 @@ class BrokerClockOffsetTests(unittest.TestCase):
             ),
             OffsetDecision.MATCH,
         )
+
+
+    def test_unapproved_dst_transition_fails_closed(self):
+        self.assertEqual(
+            validate_offset_transition(previous_declared_offset_minutes=120,
+                                       current_declared_offset_minutes=180,
+                                       offset_change_authorized=False),
+            OffsetDecision.MISMATCH,
+        )
+        self.assertEqual(
+            validate_offset_transition(previous_declared_offset_minutes=120,
+                                       current_declared_offset_minutes=180,
+                                       offset_change_authorized=True),
+            OffsetDecision.MATCH,
+        )
+        self.assertEqual(
+            validate_offset_transition(previous_declared_offset_minutes=120,
+                                       current_declared_offset_minutes=120,
+                                       offset_change_authorized=False),
+            OffsetDecision.MATCH,
+        )
+        for previous, current, approved in ((True, 120, False), (120, 841, True),
+                                            (120, 180, 1)):
+            with self.subTest(previous=previous, current=current, approved=approved):
+                self.assertEqual(
+                    validate_offset_transition(previous_declared_offset_minutes=previous,
+                                               current_declared_offset_minutes=current,
+                                               offset_change_authorized=approved),
+                    OffsetDecision.INVALID,
+                )
 
 
 if __name__ == "__main__":
