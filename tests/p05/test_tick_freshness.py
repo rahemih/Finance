@@ -23,5 +23,22 @@ class TickFreshnessTests(unittest.TestCase):
         self.assertEqual(gate.freshness(now_ns=113), TickDecision.ACCEPT)
 
 
+    def test_zero_age_requires_exact_event_time(self):
+        gate = TickOrderGate(max_age_ns=0)
+        self.assertEqual(gate.inspect(sequence=1, event_ns=500, now_ns=500), TickDecision.ACCEPT)
+        self.assertEqual(gate.freshness(now_ns=500), TickDecision.ACCEPT)
+        self.assertEqual(gate.freshness(now_ns=501), TickDecision.STALE)
+        self.assertEqual(gate.inspect(sequence=2, event_ns=501, now_ns=501), TickDecision.ACCEPT)
+        self.assertEqual(gate.freshness(now_ns=501), TickDecision.ACCEPT)
+
+    def test_invalid_freshness_queries_cannot_advance_watermark(self):
+        gate = TickOrderGate(max_age_ns=5)
+        self.assertEqual(gate.inspect(sequence=7, event_ns=100, now_ns=101), TickDecision.ACCEPT)
+        for invalid in (float("nan"), 1.0, "103", False, -1, 100):
+            self.assertEqual(gate.freshness(now_ns=invalid), TickDecision.INVALID)
+        self.assertEqual((gate.last_sequence, gate.last_event_ns, gate.last_now_ns), (7, 100, 101))
+        self.assertEqual(gate.inspect(sequence=8, event_ns=104, now_ns=105), TickDecision.ACCEPT)
+
+
 if __name__ == "__main__":
     unittest.main()
