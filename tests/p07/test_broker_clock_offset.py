@@ -32,6 +32,22 @@ class BrokerClockOffsetTests(unittest.TestCase):
         )
         self.assertEqual(observed, 1_800_010_800)
 
+    def test_day_rollover_and_dst_shift_require_exact_declared_offset(self):
+        utc = 1_800_000_000
+        self.assertEqual(
+            validate_broker_offset(utc_epoch_s=utc,
+                                   broker_wall_epoch_s=utc + 14 * 3600,
+                                   declared_offset_minutes=840),
+            OffsetDecision.MATCH,
+        )
+        # An unannounced broker DST shift must not be silently normalized.
+        self.assertEqual(
+            validate_broker_offset(utc_epoch_s=utc,
+                                   broker_wall_epoch_s=utc + 3 * 3600,
+                                   declared_offset_minutes=120),
+            OffsetDecision.MISMATCH,
+        )
+
     def test_invalid_values_fail_closed(self):
         for utc, wall, offset in (
             (True, 100, 0), (100, 100.0, 0), (100, 100, False),
