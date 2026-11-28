@@ -40,5 +40,14 @@ class TickFreshnessTests(unittest.TestCase):
         self.assertEqual(gate.inspect(sequence=8, event_ns=104, now_ns=105), TickDecision.ACCEPT)
 
 
+    def test_clock_rollback_after_stale_observation_fails_closed(self):
+        gate = TickOrderGate(max_age_ns=10)
+        self.assertEqual(gate.inspect(sequence=1, event_ns=100, now_ns=101), TickDecision.ACCEPT)
+        self.assertEqual(gate.freshness(now_ns=120), TickDecision.STALE)
+        self.assertEqual(gate.freshness(now_ns=105), TickDecision.INVALID)
+        self.assertEqual(gate.inspect(sequence=2, event_ns=105, now_ns=105), TickDecision.INVALID)
+        self.assertEqual((gate.last_sequence, gate.last_event_ns), (1, 100))
+        self.assertEqual(gate.inspect(sequence=2, event_ns=121, now_ns=121), TickDecision.ACCEPT)
+
 if __name__ == "__main__":
     unittest.main()
