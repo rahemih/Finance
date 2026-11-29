@@ -43,6 +43,10 @@ class TickOrderGate:
             return TickDecision.INVALID
         if self.last_now_ns is not None and now_ns < self.last_now_ns:
             return TickDecision.INVALID
+        # Every well-formed, non-regressing observation advances the clock guard,
+        # including duplicate and out-of-order ticks. Never advance quote watermarks
+        # for rejected events.
+        self.last_checked_now_ns = now_ns
         if event_ns > now_ns or now_ns - event_ns > self.max_age_ns:
             # Remember the observed clock even when the quote is stale; otherwise
             # a later clock rollback could make old data appear fresh again.
