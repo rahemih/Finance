@@ -117,6 +117,25 @@ class BrokerClockOffsetTests(unittest.TestCase):
                 )
 
 
+    def test_malformed_observation_precedes_unapproved_transition(self):
+        utc = 1_800_000_000
+        self.assertEqual(validate_broker_clock_sample(
+            utc_epoch_s=True, broker_wall_epoch_s=utc + 180 * 60,
+            previous_declared_offset_minutes=120,
+            current_declared_offset_minutes=180,
+            offset_change_authorized=False), OffsetDecision.INVALID)
+        self.assertEqual(validate_broker_clock_sample(
+            utc_epoch_s=utc, broker_wall_epoch_s="bad",
+            previous_declared_offset_minutes=120,
+            current_declared_offset_minutes=180,
+            offset_change_authorized=False), OffsetDecision.INVALID)
+        self.assertEqual(validate_broker_clock_sample(
+            utc_epoch_s=utc, broker_wall_epoch_s=utc + 180 * 60,
+            previous_declared_offset_minutes=120,
+            current_declared_offset_minutes=180,
+            offset_change_authorized=False), OffsetDecision.MISMATCH)
+
+
     def test_combined_sample_requires_transition_and_wall_clock_agreement(self):
         utc = 1_800_000_000
         kwargs = dict(utc_epoch_s=utc, broker_wall_epoch_s=utc + 180 * 60,
