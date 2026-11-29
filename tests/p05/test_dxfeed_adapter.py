@@ -301,6 +301,23 @@ class DxFeedForexQuoteAdapterTests(unittest.TestCase):
         event = adapter().parse_quote(fixture, received_at_ns=RECEIVED_AT_NS)
         self.assertEqual(event.payload.time_nano_part, 999_999)
 
+    def test_future_dated_quote_legs_are_quarantined_without_rewriting(self) -> None:
+        """Q03: neither bid nor ask can claim an observation after receipt."""
+        for field in ("bidTime", "askTime"):
+            with self.subTest(field=field):
+                fixture = load_fixture()
+                fixture[field] = RECEIVED_AT_NS // 1_000_000 + 1
+                original = copy.deepcopy(fixture)
+                with self.assertRaisesRegex(DxFeedAdapterError, "future quote leg"):
+                    adapter().parse_quote(fixture, received_at_ns=RECEIVED_AT_NS)
+                self.assertEqual(fixture, original)
+
+        # Equality with the receipt instant is permitted, not rewritten.
+        fixture = load_fixture()
+        fixture["askTime"] = RECEIVED_AT_NS // 1_000_000
+        event = adapter().parse_quote(fixture, received_at_ns=RECEIVED_AT_NS)
+        self.assertEqual(event.payload.ask_time.epoch_ns, fixture["askTime"] * 1_000_000)
+
     def test_parsing_is_deterministic(self) -> None:
         fixture = load_fixture()
         first = adapter().parse_quote(copy.deepcopy(fixture), received_at_ns=RECEIVED_AT_NS)
