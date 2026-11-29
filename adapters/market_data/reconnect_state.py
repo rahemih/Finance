@@ -38,7 +38,7 @@ class ReadOnlyReconnectGate:
         return result
 
     def freshness(self, *, now_ns: int) -> TickDecision:
-        if self.state in (FeedState.DISCONNECTED, FeedState.AWAITING_FRESH_TICK):
+        if self.state != FeedState.FRESH:
             return TickDecision.INVALID
         result = self.ticks.freshness(now_ns=now_ns)
         if result != TickDecision.ACCEPT:
