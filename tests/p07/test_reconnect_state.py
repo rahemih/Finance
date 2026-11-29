@@ -57,6 +57,18 @@ class ReconnectTests(unittest.TestCase):
         self.assertEqual(self.gate.observe(sequence=2, event_ns=103, now_ns=103), TickDecision.ACCEPT)
         self.assertEqual(self.gate.freshness(now_ns=103), TickDecision.ACCEPT)
 
+    def test_repeated_reconnect_does_not_clear_replay_watermark(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=7, event_ns=100, now_ns=100), TickDecision.ACCEPT)
+        self.gate.disconnect()
+        self.gate.reconnect()
+        self.gate.reconnect()
+        self.assertEqual(self.gate.freshness(now_ns=101), TickDecision.INVALID)
+        self.assertEqual(self.gate.observe(sequence=7, event_ns=100, now_ns=101), TickDecision.DUPLICATE)
+        self.assertEqual(self.gate.state, FeedState.STALE)
+        self.assertEqual(self.gate.observe(sequence=8, event_ns=102, now_ns=102), TickDecision.ACCEPT)
+        self.assertEqual(self.gate.freshness(now_ns=102), TickDecision.ACCEPT)
+
     def test_clock_rollback_across_reconnect(self):
         self.gate.reconnect()
         self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
