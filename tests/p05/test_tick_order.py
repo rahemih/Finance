@@ -44,6 +44,13 @@ class TickOrderTests(unittest.TestCase):
         self.assertEqual(gate.last_event_ns, 100)
         self.assertEqual(gate.inspect(sequence=8, event_ns=104, now_ns=105), TickDecision.ACCEPT)
 
+    def test_advanced_sequence_cannot_replay_same_event_timestamp(self):
+        gate = TickOrderGate(max_age_ns=10)
+        self.assertEqual(gate.inspect(sequence=1, event_ns=100, now_ns=101), TickDecision.ACCEPT)
+        self.assertEqual(gate.inspect(sequence=2, event_ns=100, now_ns=102), TickDecision.OUT_OF_ORDER)
+        self.assertEqual((gate.last_sequence, gate.last_event_ns, gate.last_now_ns), (1, 100, 101))
+        self.assertEqual(gate.inspect(sequence=2, event_ns=101, now_ns=102), TickDecision.ACCEPT)
+
     def test_invalid_payloads_never_poison_watermark(self):
         gate = TickOrderGate(max_age_ns=10)
         self.assertEqual(gate.inspect(sequence=3, event_ns=100, now_ns=101), TickDecision.ACCEPT)
