@@ -318,6 +318,24 @@ class DxFeedForexQuoteAdapterTests(unittest.TestCase):
         event = adapter().parse_quote(fixture, received_at_ns=RECEIVED_AT_NS)
         self.assertEqual(event.payload.ask_time.epoch_ns, fixture["askTime"] * 1_000_000)
 
+    def test_future_provider_event_time_is_quarantined(self) -> None:
+        """Q03: eventTime must not be later than receipt, including wrapped events."""
+        for wrapped in (False, True):
+            with self.subTest(wrapped=wrapped):
+                fixture = load_fixture()
+                fixture["eventTime"] = RECEIVED_AT_NS // 1_000_000 + 1
+                message = ({"status": "OK", "Quote": {"EUR/USD": fixture}}
+                           if wrapped else fixture)
+                original = copy.deepcopy(message)
+                with self.assertRaisesRegex(DxFeedAdapterError, "future provider event"):
+                    adapter().parse_quote(message, received_at_ns=RECEIVED_AT_NS)
+                self.assertEqual(message, original)
+
+        fixture = load_fixture()
+        fixture["eventTime"] = RECEIVED_AT_NS // 1_000_000
+        event = adapter().parse_quote(fixture, received_at_ns=RECEIVED_AT_NS)
+        self.assertEqual(event.provider_event_time.epoch_ns, fixture["eventTime"] * 1_000_000)
+
     def test_parsing_is_deterministic(self) -> None:
         fixture = load_fixture()
         first = adapter().parse_quote(copy.deepcopy(fixture), received_at_ns=RECEIVED_AT_NS)
