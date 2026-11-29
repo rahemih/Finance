@@ -49,7 +49,7 @@ class TickOrderGate:
                         else TickDecision.OUT_OF_ORDER)
             if sequence < self.last_sequence:
                 return TickDecision.OUT_OF_ORDER
-            if self.last_event_ns is not None and event_ns < self.last_event_ns:
+            if self.last_event_ns is not None and event_ns <= self.last_event_ns:
                 return TickDecision.OUT_OF_ORDER
         self.last_sequence, self.last_event_ns, self.last_now_ns = sequence, event_ns, now_ns
         return TickDecision.ACCEPT
