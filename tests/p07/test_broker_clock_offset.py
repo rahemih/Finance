@@ -161,5 +161,15 @@ class BrokerClockOffsetTests(unittest.TestCase):
         self.assertEqual(kwargs["broker_wall_epoch_s"], utc + 180 * 60)
 
 
+    def test_unmodified_offset_needs_no_transition_approval_but_still_checks_wall_time(self):
+        utc = 1_800_000_000
+        base = dict(utc_epoch_s=utc, previous_declared_offset_minutes=-300,
+                    current_declared_offset_minutes=-300,
+                    offset_change_authorized=False)
+        self.assertEqual(validate_broker_clock_sample(
+            **base, broker_wall_epoch_s=utc - 300 * 60), OffsetDecision.MATCH)
+        self.assertEqual(validate_broker_clock_sample(
+            **base, broker_wall_epoch_s=utc - 300 * 60 + 1), OffsetDecision.MISMATCH)
+
 if __name__ == "__main__":
     unittest.main()
