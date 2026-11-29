@@ -86,7 +86,7 @@ def build(output: Path) -> None:
                 symbol="EUR/USD",
                 canonical_id="FX:EUR/USD:SPOT_OTC",
             )
-        ).parse_quote(dx_raw, received_at_ns=200)
+        ).parse_quote(dx_raw, received_at_ns=1_780_820_402_000_000_000)
     )
     dx_old_raw = load("dxfeed_eurusd_quote.json")
     dx_old_raw["sequence"] = 9
@@ -96,7 +96,7 @@ def build(output: Path) -> None:
                 symbol="EUR/USD",
                 canonical_id="FX:EUR/USD:SPOT_OTC",
             )
-        ).parse_quote(dx_old_raw, received_at_ns=201)
+        ).parse_quote(dx_old_raw, received_at_ns=1_780_820_402_000_000_001)
     )
 
     kaiko_first = coordinator.observe(kaiko)
@@ -124,7 +124,7 @@ def build(output: Path) -> None:
                 symbol="EUR/USD",
                 canonical_id="FX:EUR/USD:SPOT_OTC",
             )
-        ).parse_quote(dx_recovered_raw, received_at_ns=300)
+        ).parse_quote(dx_recovered_raw, received_at_ns=1_780_820_402_000_000_100)
     )
     recovered_sequence = coordinator.validate_recovery_event(dx_recovered)
 
