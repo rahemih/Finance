@@ -198,6 +198,13 @@ class DxFeedForexQuoteAdapter:
             size_semantics=QuoteSizeSemantics.PROVIDER_QUOTE_SIZE_NOT_GLOBAL_SPOT_FX_VOLUME,
         )
 
+        # Future-dated quote legs cannot establish a trustworthy market snapshot.
+        # Preserve provider timestamps; quarantine rather than clamp or rewrite.
+        observed_ns = _received_at(received_at_ns)
+        if (payload.bid_time.epoch_ns > observed_ns
+                or payload.ask_time.epoch_ns > observed_ns):
+            raise DxFeedAdapterError("future quote leg timestamp")
+
         # Crossed quotes cannot enter the canonical market-data path.
         if payload.bid_price > payload.ask_price:
             raise DxFeedAdapterError("crossed quote: bid exceeds ask")
