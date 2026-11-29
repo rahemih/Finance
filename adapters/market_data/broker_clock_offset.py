@@ -19,6 +19,8 @@ def validate_broker_offset(
     values = (utc_epoch_s, broker_wall_epoch_s, declared_offset_minutes)
     if any(type(value) is not int for value in values):
         return OffsetDecision.INVALID
+    if utc_epoch_s < 0 or broker_wall_epoch_s < 0:
+        return OffsetDecision.INVALID
     if not -14 * 60 <= declared_offset_minutes <= 14 * 60:
         return OffsetDecision.INVALID
     expected_delta = declared_offset_minutes * 60
