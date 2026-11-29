@@ -1,0 +1,41 @@
+import unittest
+
+from adapters.market_data.reconnect_state import FeedState, ReadOnlyReconnectGate
+from adapters.market_data.tick_order import TickDecision, TickOrderGate
+
+
+class ReconnectTests(unittest.TestCase):
+    def setUp(self):
+        self.gate = ReadOnlyReconnectGate(TickOrderGate(max_age_ns=10))
+
+    def test_disconnected_rejects_ticks(self):
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.INVALID)
+        self.assertEqual(self.gate.state, FeedState.DISCONNECTED)
+
+    def test_reconnect_requires_new_tick(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.freshness(now_ns=100), TickDecision.INVALID)
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
+        self.gate.disconnect()
+        self.gate.reconnect()
+        self.assertEqual(self.gate.state, FeedState.AWAITING_FRESH_TICK)
+        self.assertEqual(self.gate.freshness(now_ns=101), TickDecision.INVALID)
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=101, now_ns=101), TickDecision.ACCEPT)
+
+    def test_stale_after_reconnect_fails_closed(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=90, now_ns=101), TickDecision.STALE)
+        self.assertEqual(self.gate.state, FeedState.STALE)
+        self.assertEqual(self.gate.freshness(now_ns=102), TickDecision.INVALID)
+
+    def test_clock_rollback_across_reconnect(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
+        self.gate.disconnect()
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=2, event_ns=99, now_ns=99), TickDecision.INVALID)
+        self.assertNotEqual(self.gate.state, FeedState.FRESH)
+
+
+if __name__ == "__main__":
+    unittest.main()
