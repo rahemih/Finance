@@ -183,5 +183,22 @@ class BrokerClockOffsetTests(unittest.TestCase):
         self.assertEqual(validate_broker_clock_sample(
             **base, broker_wall_epoch_s=utc - 300 * 60 + 1), OffsetDecision.MISMATCH)
 
+    def test_combined_boundary_offsets_and_unapproved_reverse_transition(self):
+        utc = 1_800_000_000
+        for offset in (-840, 840):
+            with self.subTest(offset=offset):
+                self.assertEqual(validate_broker_clock_sample(
+                    utc_epoch_s=utc,
+                    broker_wall_epoch_s=utc + offset * 60,
+                    previous_declared_offset_minutes=offset,
+                    current_declared_offset_minutes=offset,
+                    offset_change_authorized=False), OffsetDecision.MATCH)
+                self.assertEqual(validate_broker_clock_sample(
+                    utc_epoch_s=utc,
+                    broker_wall_epoch_s=utc + offset * 60,
+                    previous_declared_offset_minutes=-offset,
+                    current_declared_offset_minutes=offset,
+                    offset_change_authorized=False), OffsetDecision.MISMATCH)
+
 if __name__ == "__main__":
     unittest.main()
