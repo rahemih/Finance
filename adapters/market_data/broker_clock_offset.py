@@ -68,13 +68,16 @@ def validate_broker_clock_sample(
         broker_wall_epoch_s=broker_wall_epoch_s,
         declared_offset_minutes=current_declared_offset_minutes,
     )
-    if observation is OffsetDecision.INVALID:
-        return observation
     transition = validate_offset_transition(
         previous_declared_offset_minutes=previous_declared_offset_minutes,
         current_declared_offset_minutes=current_declared_offset_minutes,
         offset_change_authorized=offset_change_authorized,
     )
+    # Malformed transition evidence must never be hidden by a wall-time mismatch.
+    if transition is OffsetDecision.INVALID:
+        return transition
+    if observation is OffsetDecision.INVALID:
+        return observation
     if transition is not OffsetDecision.MATCH:
         return transition
     return observation
