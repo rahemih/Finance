@@ -13,6 +13,13 @@ class TickOrderTests(unittest.TestCase):
         self.assertEqual(gate.inspect(sequence=2, event_ns=113, now_ns=112), TickDecision.STALE)
         self.assertEqual(gate.inspect(sequence=2, event_ns=112, now_ns=113), TickDecision.ACCEPT)
 
+    def test_higher_sequence_same_event_time_is_out_of_order(self):
+        gate = TickOrderGate(max_age_ns=20)
+        self.assertEqual(gate.inspect(sequence=7, event_ns=100, now_ns=101), TickDecision.ACCEPT)
+        self.assertEqual(gate.inspect(sequence=8, event_ns=100, now_ns=102), TickDecision.OUT_OF_ORDER)
+        self.assertEqual((gate.last_sequence, gate.last_event_ns), (7, 100))
+        self.assertEqual(gate.inspect(sequence=8, event_ns=103, now_ns=104), TickDecision.ACCEPT)
+
     def test_clock_regression_is_rejected_without_advancing_watermark(self):
         gate = TickOrderGate(10)
         self.assertEqual(gate.inspect(sequence=1, event_ns=100, now_ns=101), TickDecision.ACCEPT)
