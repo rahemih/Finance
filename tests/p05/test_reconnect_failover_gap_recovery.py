@@ -73,6 +73,12 @@ def kaiko_book(
 def dx_quote(*, sequence_id: int, received_at_ns: int = 200):
     raw = load("dxfeed_eurusd_quote.json")
     raw["sequence"] = sequence_id
+    # Sequence/recovery tests use a synthetic epoch-zero quote so their tiny
+    # receive-time fixtures (200ns, 201ns, ...) remain causally valid.
+    # Do not weaken the adapter's future-timestamp quarantine.
+    raw["bidTime"] = 0
+    raw["askTime"] = 0
+    raw["eventTime"] = 0
     envelope = DxFeedForexQuoteAdapter(
         DxFeedForexSubscription(
             symbol="EUR/USD",
