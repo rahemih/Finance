@@ -205,6 +205,12 @@ class DxFeedForexQuoteAdapter:
                 or payload.ask_time.epoch_ns > observed_ns):
             raise DxFeedAdapterError("future quote leg timestamp")
 
+        # A provider event clock later than receipt is not trustworthy either.
+        # Zero means unspecified; never fabricate or clamp a timestamp.
+        provider_event_time = _event_time(quote.get("eventTime"))
+        if provider_event_time is not None and provider_event_time.epoch_ns > observed_ns:
+            raise DxFeedAdapterError("future provider event timestamp")
+
         # Crossed quotes cannot enter the canonical market-data path.
         if payload.bid_price > payload.ask_price:
             raise DxFeedAdapterError("crossed quote: bid exceeds ask")
@@ -218,7 +224,7 @@ class DxFeedForexQuoteAdapter:
                 code=symbol,
             ),
             sequence_id=str(sequence),
-            provider_event_time=_event_time(quote.get("eventTime")),
+            provider_event_time=provider_event_time,
             received_at_ns=_received_at(received_at_ns),
             payload=payload,
             metadata=(
