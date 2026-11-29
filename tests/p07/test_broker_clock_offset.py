@@ -22,6 +22,13 @@ class BrokerClockOffsetTests(unittest.TestCase):
                     OffsetDecision.MATCH,
                 )
 
+    def test_negative_epoch_evidence_is_invalid_not_a_matching_offset(self):
+        for utc, wall, offset in ((-1, -1, 0), (-3600, 0, 60), (0, -3600, -60)):
+            with self.subTest(utc=utc, wall=wall, offset=offset):
+                self.assertEqual(validate_broker_offset(
+                    utc_epoch_s=utc, broker_wall_epoch_s=wall,
+                    declared_offset_minutes=offset), OffsetDecision.INVALID)
+
     def test_mismatch_never_corrected(self):
         observed = 1_800_000_000 + 3 * 3600
         self.assertEqual(
