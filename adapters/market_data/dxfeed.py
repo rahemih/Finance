@@ -225,7 +225,7 @@ class DxFeedForexQuoteAdapter:
             ),
             sequence_id=str(sequence),
             provider_event_time=provider_event_time,
-            received_at_ns=_received_at(received_at_ns),
+            received_at_ns=observed_ns,
             payload=payload,
             metadata=(
                 ("canonical_id", self.subscription.canonical_id),
