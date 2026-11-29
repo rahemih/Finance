@@ -23,10 +23,8 @@ class ReadOnlyReconnectGate:
     def reconnect(self) -> None:
         # A previous accepted quote must never authorize a new session.
         self.state = FeedState.AWAITING_FRESH_TICK
-        self.ticks.last_sequence = None
-        self.ticks.last_event_ns = None
-        self.ticks.last_now_ns = None
-        # Preserve last_checked_now_ns: rollback detection spans reconnects.
+        # Keep sequence/event/clock watermarks across reconnects. Clearing them
+        # would allow a replayed pre-disconnect tick to authorize this session.
 
     def observe(self, *, sequence: int, event_ns: int, now_ns: int) -> TickDecision:
         if self.state == FeedState.DISCONNECTED:
@@ -34,7 +32,8 @@ class ReadOnlyReconnectGate:
         result = self.ticks.inspect(sequence=sequence, event_ns=event_ns, now_ns=now_ns)
         if result == TickDecision.ACCEPT:
             self.state = FeedState.FRESH
-        elif result in (TickDecision.STALE, TickDecision.INVALID):
+        else:
+            # Replays, duplicates and invalid observations revoke freshness too.
             self.state = FeedState.STALE
         return result
 
