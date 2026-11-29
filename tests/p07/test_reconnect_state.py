@@ -78,5 +78,15 @@ class ReconnectTests(unittest.TestCase):
         self.assertNotEqual(self.gate.state, FeedState.FRESH)
 
 
+    def test_timeout_requires_newer_tick_and_rejects_clock_rollback(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
+        self.assertEqual(self.gate.freshness(now_ns=111), TickDecision.STALE)
+        self.assertEqual(self.gate.state, FeedState.STALE)
+        self.assertEqual(self.gate.freshness(now_ns=105), TickDecision.INVALID)
+        self.assertEqual(self.gate.observe(sequence=2, event_ns=106, now_ns=106), TickDecision.INVALID)
+        self.assertEqual(self.gate.observe(sequence=2, event_ns=112, now_ns=112), TickDecision.ACCEPT)
+        self.assertEqual(self.gate.freshness(now_ns=112), TickDecision.ACCEPT)
+
 if __name__ == "__main__":
     unittest.main()
