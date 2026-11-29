@@ -69,6 +69,18 @@ class ReconnectTests(unittest.TestCase):
         self.assertEqual(self.gate.observe(sequence=8, event_ns=102, now_ns=102), TickDecision.ACCEPT)
         self.assertEqual(self.gate.freshness(now_ns=102), TickDecision.ACCEPT)
 
+    def test_new_sequence_with_replayed_timestamp_stays_blocked(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=10, event_ns=100, now_ns=100), TickDecision.ACCEPT)
+        self.gate.disconnect()
+        self.gate.reconnect()
+        # Increasing the sequence alone does not establish a fresh quote.
+        self.assertEqual(self.gate.observe(sequence=11, event_ns=100, now_ns=101), TickDecision.OUT_OF_ORDER)
+        self.assertEqual(self.gate.state, FeedState.STALE)
+        self.assertEqual(self.gate.freshness(now_ns=101), TickDecision.INVALID)
+        self.assertEqual(self.gate.observe(sequence=11, event_ns=102, now_ns=102), TickDecision.ACCEPT)
+        self.assertEqual(self.gate.freshness(now_ns=102), TickDecision.ACCEPT)
+
     def test_clock_rollback_across_reconnect(self):
         self.gate.reconnect()
         self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
