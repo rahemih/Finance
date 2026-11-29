@@ -42,6 +42,9 @@ class TickOrderGate:
         if self.last_now_ns is not None and now_ns < self.last_now_ns:
             return TickDecision.INVALID
         if event_ns > now_ns or now_ns - event_ns > self.max_age_ns:
+            # Observe valid local clock time even when the quote is rejected.
+            # Otherwise a later clock rollback could make stale data appear fresh.
+            self.last_now_ns = now_ns
             return TickDecision.STALE
         if self.last_sequence is not None:
             if sequence == self.last_sequence:
