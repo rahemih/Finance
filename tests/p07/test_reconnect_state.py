@@ -54,5 +54,18 @@ class ReconnectTests(unittest.TestCase):
         self.assertNotEqual(self.gate.state, FeedState.FRESH)
 
 
+    def test_invalid_quote_revokes_freshness_until_valid_recovery(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
+        self.assertEqual(self.gate.freshness(now_ns=101), TickDecision.ACCEPT)
+        # Malformed quotes revoke freshness without clearing replay watermarks.
+        self.assertEqual(self.gate.observe(sequence=True, event_ns=102, now_ns=102), TickDecision.INVALID)
+        self.assertEqual(self.gate.state, FeedState.STALE)
+        self.assertEqual(self.gate.freshness(now_ns=103), TickDecision.INVALID)
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=103), TickDecision.DUPLICATE)
+        self.assertEqual(self.gate.freshness(now_ns=103), TickDecision.INVALID)
+        self.assertEqual(self.gate.observe(sequence=2, event_ns=104, now_ns=104), TickDecision.ACCEPT)
+        self.assertEqual(self.gate.freshness(now_ns=104), TickDecision.ACCEPT)
+
 if __name__ == "__main__":
     unittest.main()
