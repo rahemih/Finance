@@ -20,13 +20,30 @@ class ReconnectTests(unittest.TestCase):
         self.gate.reconnect()
         self.assertEqual(self.gate.state, FeedState.AWAITING_FRESH_TICK)
         self.assertEqual(self.gate.freshness(now_ns=101), TickDecision.INVALID)
-        self.assertEqual(self.gate.observe(sequence=1, event_ns=101, now_ns=101), TickDecision.ACCEPT)
+        self.assertEqual(self.gate.observe(sequence=2, event_ns=101, now_ns=101), TickDecision.ACCEPT)
 
     def test_stale_after_reconnect_fails_closed(self):
         self.gate.reconnect()
         self.assertEqual(self.gate.observe(sequence=1, event_ns=90, now_ns=101), TickDecision.STALE)
         self.assertEqual(self.gate.state, FeedState.STALE)
         self.assertEqual(self.gate.freshness(now_ns=102), TickDecision.INVALID)
+
+    def test_replayed_tick_after_reconnect_cannot_authorize(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
+        self.gate.disconnect()
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=101), TickDecision.DUPLICATE)
+        self.assertNotEqual(self.gate.state, FeedState.FRESH)
+        self.assertEqual(self.gate.freshness(now_ns=101), TickDecision.INVALID)
+        self.assertEqual(self.gate.observe(sequence=2, event_ns=101, now_ns=101), TickDecision.ACCEPT)
+
+    def test_duplicate_revokes_previously_fresh_state(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=101), TickDecision.DUPLICATE)
+        self.assertEqual(self.gate.state, FeedState.STALE)
+        self.assertEqual(self.gate.freshness(now_ns=101), TickDecision.INVALID)
 
     def test_clock_rollback_across_reconnect(self):
         self.gate.reconnect()
