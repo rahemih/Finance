@@ -20,6 +20,17 @@ class TickOrderTests(unittest.TestCase):
         self.assertEqual((gate.last_sequence, gate.last_event_ns), (7, 100))
         self.assertEqual(gate.inspect(sequence=8, event_ns=103, now_ns=104), TickDecision.ACCEPT)
 
+    def test_rejected_replay_advances_clock_guard_not_quote_watermark(self):
+        gate = TickOrderGate(max_age_ns=100)
+        self.assertEqual(gate.inspect(sequence=7, event_ns=100, now_ns=101), TickDecision.ACCEPT)
+        self.assertEqual(gate.inspect(sequence=7, event_ns=100, now_ns=120), TickDecision.DUPLICATE)
+        self.assertEqual(gate.inspect(sequence=8, event_ns=100, now_ns=130), TickDecision.OUT_OF_ORDER)
+        self.assertEqual((gate.last_sequence, gate.last_event_ns, gate.last_now_ns),
+                         (7, 100, 101))
+        self.assertEqual(gate.inspect(sequence=8, event_ns=121, now_ns=125), TickDecision.INVALID)
+        self.assertEqual(gate.freshness(now_ns=125), TickDecision.INVALID)
+        self.assertEqual(gate.inspect(sequence=8, event_ns=131, now_ns=131), TickDecision.ACCEPT)
+
     def test_clock_regression_is_rejected_without_advancing_watermark(self):
         gate = TickOrderGate(10)
         self.assertEqual(gate.inspect(sequence=1, event_ns=100, now_ns=101), TickDecision.ACCEPT)
