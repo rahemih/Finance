@@ -60,6 +60,17 @@ class TickOrderTests(unittest.TestCase):
         self.assertEqual(gate.inspect(sequence=4, event_ns=102, now_ns=103),
                          TickDecision.ACCEPT)
 
+    def test_read_only_freshness_never_mutates_watermarks(self):
+        gate = TickOrderGate(10)
+        self.assertEqual(gate.freshness(now_ns=0), TickDecision.INVALID)
+        self.assertEqual(gate.inspect(sequence=1, event_ns=100, now_ns=101), TickDecision.ACCEPT)
+        baseline = (gate.last_sequence, gate.last_event_ns, gate.last_now_ns)
+        self.assertEqual(gate.freshness(now_ns=110), TickDecision.ACCEPT)
+        self.assertEqual(gate.freshness(now_ns=111), TickDecision.STALE)
+        self.assertEqual(gate.freshness(now_ns=99), TickDecision.INVALID)
+        self.assertEqual(gate.freshness(now_ns=True), TickDecision.INVALID)
+        self.assertEqual((gate.last_sequence, gate.last_event_ns, gate.last_now_ns), baseline)
+
     def test_invalid_configuration(self):
         for age in (-1, True, 1.5):
             with self.assertRaises(ValueError):
