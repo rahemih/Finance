@@ -1,5 +1,6 @@
 """Synthetic tests only: no network, credentials, or orders."""
 import unittest
+import datetime as dt
 from scripts.verify_d01_evidence import verify
 
 
@@ -48,6 +49,15 @@ class D01EvidenceTests(unittest.TestCase):
                 record = sample()
                 record["xchief_mt5_demo"]["observed_at_utc"] = stamp
                 self.assertTrue(verify(record))
+
+    def test_stale_and_future_observations_fail_closed(self):
+        now = dt.datetime(2026, 11, 30, 8, 0, tzinfo=dt.timezone.utc)
+        for stamp in ("2026-11-28T08:00:00Z", "2026-11-30T08:00:01Z"):
+            with self.subTest(stamp=stamp):
+                record = sample()
+                record["toobit"]["observed_at_utc"] = stamp
+                self.assertTrue(any("stale or future" in e for e in verify(record, now_utc=now)))
+        self.assertEqual(verify(sample(), now_utc=now), [])
 
     def test_no_venue_evidence_blocks(self):
         self.assertTrue(verify({}))
