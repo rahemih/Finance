@@ -26,6 +26,25 @@ class PaperLifecycleTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         order.apply("cancel-after-fill", "CANCEL")
 
+    def test_unknown_ack_retry_is_local_lookup_only(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    book = PaperBook()
+                    with self.assertRaisesRegex(ValueError, "external retry forbidden"):
+                        book.retry_lookup(venue, side, "missing", 5)
+                    self.assertEqual(book.orders, {})
+                    order = book.create(venue, side, "known", 5)
+                    order.apply("unknown", "ACK_UNKNOWN")
+                    self.assertIs(book.retry_lookup(venue, side, "known", 5), order)
+                    with self.assertRaisesRegex(ValueError, "client_id collision"):
+                        book.retry_lookup(venue, "SELL" if side == "BUY" else "BUY", "known", 5)
+                    with self.assertRaisesRegex(ValueError, "invalid paper order"):
+                        book.retry_lookup(venue, side, "known", True)
+                    self.assertEqual(order.status, Status.UNKNOWN_ACK)
+                    self.assertEqual(order.seen_events, {"unknown": ("ACK_UNKNOWN", 0)})
+                    self.assertEqual(len(book.orders), 1)
+
     def test_conflicting_event_id_replay_is_rejected_without_mutation(self):
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
             with self.subTest(venue=venue):
