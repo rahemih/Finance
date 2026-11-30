@@ -25,6 +25,9 @@ class QuoteSchemaTests(unittest.TestCase):
             ({**BASE, "bid": float("nan")}, "invalid_price"),
             ({**BASE, "ask": "Infinity"}, "invalid_price"),
             ({**BASE, "bid": "-1"}, "invalid_price"),
+            ({**BASE, "bid": "1e999999999"}, "invalid_price"),
+            ({**BASE, "bid": "1" * 10000}, "invalid_price"),
+            ({**BASE, "ask": "1.0000000000000000000"}, "invalid_price"),
             ({**BASE, "bid": "1.0103"}, "crossed_market"),
         ]
         for value, reason in cases:
