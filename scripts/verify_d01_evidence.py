@@ -39,7 +39,9 @@ def verify(record):
         if not isinstance(ref, str) or not ref.strip():
             errors.append(f"{venue}: missing sanitized evidence reference")
     sandbox = record.get("toobit_sandbox")
-    if not isinstance(sandbox, dict) or sandbox.get("account_access_verified") is not True or not sandbox.get("official_evidence_reference"):
+    if (not isinstance(sandbox, dict) or sandbox.get("account_access_verified") is not True
+            or not isinstance(sandbox.get("official_evidence_reference"), str)
+            or not sandbox["official_evidence_reference"].strip()):
         errors.append("Toobit external sandbox unverified: use local paper only")
     return errors
 
