@@ -5,6 +5,24 @@ from scripts.d02_paper_lifecycle import PaperBook, Status
 
 
 class PaperLifecycleTests(unittest.TestCase):
+    def test_forged_initial_state_is_rejected_for_both_paper_venues(self):
+        from scripts.d02_paper_lifecycle import PaperOrder
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                for kwargs in (
+                    {"status": Status.ACKED},
+                    {"status": Status.FILLED, "filled": 5},
+                    {"filled": 1},
+                    {"filled": True},
+                    {"seen_events": {"fake": ("ACK", 0)}},
+                    {"seen_events": []},
+                ):
+                    with self.assertRaisesRegex(ValueError, "must start pending"):
+                        PaperOrder(venue, "BUY", "forged", 5, **kwargs)
+                valid = PaperBook().create(venue, "BUY", "valid", 5)
+                self.assertEqual(valid.status, Status.PENDING)
+                self.assertEqual(valid.apply("ack", "ACK"), Status.ACKED)
+
     def test_buy_sell_both_paper_adapters(self):
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
             for side in ("BUY", "SELL"):
