@@ -45,6 +45,19 @@ class PaperLifecycleTests(unittest.TestCase):
                     self.assertEqual(order.seen_events, {"unknown": ("ACK_UNKNOWN", 0)})
                     self.assertEqual(len(book.orders), 1)
 
+    def test_unknown_ack_never_counts_as_reconciled(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    order = PaperBook().create(venue, side, "unresolved", 5)
+                    self.assertFalse(order.reconcile(reported_filled=0, reported_status=Status.PENDING))
+                    order.apply("timeout", "ACK_UNKNOWN")
+                    self.assertFalse(order.reconcile(reported_filled=0, reported_status=Status.UNKNOWN_ACK))
+                    self.assertEqual(order.status, Status.UNKNOWN_ACK)
+                    self.assertEqual(order.filled, 0)
+                    self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
+                    self.assertTrue(order.reconcile(reported_filled=0, reported_status=Status.ACKED))
+
     def test_conflicting_event_id_replay_is_rejected_without_mutation(self):
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
             with self.subTest(venue=venue):
