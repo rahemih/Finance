@@ -1,0 +1,50 @@
+"""Synthetic tests only: no network, credentials, or orders."""
+import unittest
+from scripts.verify_d01_evidence import verify
+
+
+def sample():
+    item = {
+        "observed_at_utc": "2026-11-30T03:00:00Z",
+        "market_data_read_only": True,
+        "timestamp_origin_verified": True,
+        "credential_scope_verified": True,
+        "evidence_reference": "redacted-local-observation-001",
+    }
+    return {
+        "xchief_mt5_demo": dict(item),
+        "toobit": dict(item),
+        "toobit_sandbox": {
+            "account_access_verified": True,
+            "official_evidence_reference": "official-account-specific-proof",
+        },
+    }
+
+
+class D01EvidenceTests(unittest.TestCase):
+    def test_complete_synthetic_fixture_is_review_only(self):
+        self.assertEqual(verify(sample()), [])
+
+    def test_missing_sandbox_blocks_external_demo(self):
+        record = sample()
+        record["toobit_sandbox"]["account_access_verified"] = False
+        self.assertTrue(any("local paper" in e for e in verify(record)))
+
+    def test_missing_read_only_scope_blocks(self):
+        record = sample()
+        record["toobit"]["credential_scope_verified"] = False
+        self.assertTrue(verify(record))
+
+    def test_naive_and_offset_timestamps_block(self):
+        for stamp in ("2026-11-30T03:00:00", "2026-11-30T06:30:00+03:30", "unknown"):
+            with self.subTest(stamp=stamp):
+                record = sample()
+                record["xchief_mt5_demo"]["observed_at_utc"] = stamp
+                self.assertTrue(verify(record))
+
+    def test_no_venue_evidence_blocks(self):
+        self.assertTrue(verify({}))
+
+
+if __name__ == "__main__":
+    unittest.main()
