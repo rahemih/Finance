@@ -23,6 +23,11 @@ class PaperOrder:
     seen_events: dict[str, tuple[str, int]] = field(default_factory=dict)
 
     def __post_init__(self):
+        # Reject forged initial lifecycle state: only apply() may advance an order.
+        if (self.status is not Status.PENDING or type(self.filled) is not int
+                or self.filled != 0 or type(self.seen_events) is not dict
+                or self.seen_events):
+            raise ValueError("paper order must start pending and unfilled")
         if self.venue not in ("xchief_mt5_paper", "toobit_local_paper"):
             raise ValueError("offline paper venue required")
         if self.side not in ("BUY", "SELL") or type(self.quantity) is not int or self.quantity <= 0:
