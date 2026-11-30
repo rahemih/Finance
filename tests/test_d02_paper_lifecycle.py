@@ -39,6 +39,21 @@ class PaperLifecycleTests(unittest.TestCase):
                 self.assertEqual((order.status, order.filled), (Status.PARTIAL, 3))
                 self.assertTrue(order.reconcile(reported_filled=3, reported_status=Status.PARTIAL))
 
+    def test_non_fill_payload_must_be_zero_and_not_mutate(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                order = PaperBook().create(venue, "BUY", "strict-payload", 5)
+                for payload in (1, -1, True, "0", None):
+                    with self.assertRaisesRegex(ValueError, "non-fill event"):
+                        order.apply("ack", "ACK", fill=payload)
+                self.assertEqual(order.status, Status.PENDING)
+                self.assertEqual(order.seen_events, {})
+                self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
+                with self.assertRaisesRegex(ValueError, "non-fill event"):
+                    order.apply("ack", "ACK", fill=1)
+                self.assertEqual(order.status, Status.ACKED)
+                self.assertEqual(order.seen_events, {"ack": ("ACK", 0)})
+
     def test_partial_fill_cancel_and_reconcile(self):
         order = PaperBook().create("toobit_local_paper", "SELL", "cancel-1", 5)
         order.apply("ack", "ACK")
