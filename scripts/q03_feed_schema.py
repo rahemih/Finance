@@ -29,7 +29,7 @@ def parse_quote(raw: object) -> Quote | Quarantined:
     if not all(type(v) is str and v and v == v.strip() and v.isascii() and all(ch.isalnum() or ch in "._:-" for ch in v) for v in (venue, symbol)):
         return Quarantined("invalid_identity")
     timestamp = raw["timestamp_ms"]
-    if type(timestamp) is not int or timestamp <= 0:
+    if type(timestamp) is not int or timestamp <= 0 or timestamp > 2**63 - 1:
         return Quarantined("invalid_timestamp")
     prices = []
     for key in ("bid", "ask"):
