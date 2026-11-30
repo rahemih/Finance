@@ -81,6 +81,17 @@ class ReconnectTests(unittest.TestCase):
         self.assertEqual(self.gate.observe(sequence=11, event_ns=102, now_ns=102), TickDecision.ACCEPT)
         self.assertEqual(self.gate.freshness(now_ns=102), TickDecision.ACCEPT)
 
+    def test_future_dated_quote_cannot_restore_freshness(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
+        self.gate.disconnect()
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=2, event_ns=110, now_ns=105), TickDecision.STALE)
+        self.assertEqual(self.gate.state, FeedState.STALE)
+        self.assertEqual(self.gate.freshness(now_ns=105), TickDecision.INVALID)
+        self.assertEqual(self.gate.observe(sequence=2, event_ns=106, now_ns=106), TickDecision.ACCEPT)
+        self.assertEqual(self.gate.freshness(now_ns=106), TickDecision.ACCEPT)
+
     def test_clock_rollback_across_reconnect(self):
         self.gate.reconnect()
         self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
