@@ -69,14 +69,13 @@ class PaperBook:
         self.orders = {}
 
     def create(self, venue: str, side: str, client_id: str, quantity: int) -> PaperOrder:
-        if (not isinstance(client_id, str) or not client_id.strip()
-                or client_id != client_id.strip()):
-            raise ValueError("client_id required")
+        # Validate even on replay: Python considers True == 1, so a bool quantity
+        # must never silently pass the idempotency lookup for an existing order.
+        candidate = PaperOrder(venue, side, client_id, quantity)
         if client_id in self.orders:
             existing = self.orders[client_id]
             if (existing.venue, existing.side, existing.quantity) != (venue, side, quantity):
                 raise ValueError("client_id collision")
             return existing
-        order = PaperOrder(venue, side, client_id, quantity)
-        self.orders[client_id] = order
-        return order
+        self.orders[client_id] = candidate
+        return candidate
