@@ -1,0 +1,91 @@
+"""Synthetic tests only: no network, credentials, or orders."""
+import unittest
+import datetime as dt
+from scripts.verify_d01_evidence import verify
+
+
+def sample():
+    item = {
+        "observed_at_utc": "2026-11-30T03:00:00Z",
+        "market_data_read_only": True,
+        "timestamp_origin_verified": True,
+        "credential_scope_verified": True,
+        "evidence_reference": "redacted-local-observation-001",
+    }
+    return {
+        "xchief_mt5_demo": dict(item),
+        "toobit": dict(item),
+        "toobit_sandbox": {
+            "account_access_verified": True,
+            "official_evidence_reference": "official-account-specific-proof",
+        },
+    }
+
+
+FIXED_NOW = dt.datetime(2026, 11, 30, 8, 0, tzinfo=dt.timezone.utc)
+
+
+class D01EvidenceTests(unittest.TestCase):
+    def test_complete_synthetic_fixture_is_review_only(self):
+        self.assertEqual(verify(sample(), now_utc=FIXED_NOW), [])
+
+    def test_missing_sandbox_blocks_external_demo(self):
+        record = sample()
+        record["toobit_sandbox"]["account_access_verified"] = False
+        self.assertTrue(any("local paper" in e for e in verify(record, now_utc=FIXED_NOW)))
+
+    def test_blank_or_nontext_official_sandbox_reference_blocks(self):
+        for reference in ("", "   ", 123, None):
+            with self.subTest(reference=reference):
+                record = sample()
+                record["toobit_sandbox"]["official_evidence_reference"] = reference
+                self.assertTrue(any("local paper" in e for e in verify(record, now_utc=FIXED_NOW)))
+
+    def test_missing_read_only_scope_blocks(self):
+        record = sample()
+        record["toobit"]["credential_scope_verified"] = False
+        self.assertTrue(verify(record, now_utc=FIXED_NOW))
+
+    def test_naive_and_offset_timestamps_block(self):
+        for stamp in ("2026-11-30T03:00:00", "2026-11-30T06:30:00+03:30", "unknown"):
+            with self.subTest(stamp=stamp):
+                record = sample()
+                record["xchief_mt5_demo"]["observed_at_utc"] = stamp
+                self.assertTrue(verify(record, now_utc=FIXED_NOW))
+
+    def test_stale_and_future_observations_fail_closed(self):
+        now = dt.datetime(2026, 11, 30, 8, 0, tzinfo=dt.timezone.utc)
+        for stamp in ("2026-11-28T08:00:00Z", "2026-11-30T08:00:01Z"):
+            with self.subTest(stamp=stamp):
+                record = sample()
+                record["toobit"]["observed_at_utc"] = stamp
+                self.assertTrue(any("stale or future" in e for e in verify(record, now_utc=now)))
+        self.assertEqual(verify(sample(), now_utc=now), [])
+
+    def test_age_boundary_exactly_24_hours_is_reviewable_but_older_is_blocked(self):
+        record = sample()
+        record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-29T08:00:00Z"
+        self.assertEqual(verify(record, now_utc=FIXED_NOW), [])
+        record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-29T07:59:59Z"
+        self.assertTrue(any("stale or future" in e for e in verify(record, now_utc=FIXED_NOW)))
+
+    def test_both_venues_require_explicit_true_for_each_read_only_claim(self):
+        for venue in ("xchief_mt5_demo", "toobit"):
+            for field in ("market_data_read_only", "timestamp_origin_verified", "credential_scope_verified"):
+                for value in (False, None, 1, "true"):
+                    with self.subTest(venue=venue, field=field, value=value):
+                        record = sample()
+                        record[venue][field] = value
+                        self.assertTrue(any(field in e for e in verify(record, now_utc=FIXED_NOW)))
+
+    def test_malformed_root_fails_closed(self):
+        for value in (None, [], "invalid", 0):
+            with self.subTest(value=value):
+                self.assertEqual(verify(value, now_utc=FIXED_NOW), ["root must be an object"])
+
+    def test_no_venue_evidence_blocks(self):
+        self.assertTrue(verify({}, now_utc=FIXED_NOW))
+
+
+if __name__ == "__main__":
+    unittest.main()
