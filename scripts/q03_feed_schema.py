@@ -1,6 +1,7 @@
 """Q03: deterministic, offline quote validation and quarantine; no network or orders."""
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
+import re
 from typing import Mapping
 
 
@@ -33,7 +34,7 @@ def parse_quote(raw: object) -> Quote | Quarantined:
     prices = []
     for key in ("bid", "ask"):
         value = raw[key]
-        if type(value) is not str or not value or value != value.strip():
+        if type(value) is not str or not re.fullmatch(r"[0-9]{1,18}(?:\.[0-9]{1,18})?", value):
             return Quarantined("invalid_price")
         try:
             price = Decimal(value)
