@@ -34,6 +34,8 @@ class PaperOrder:
         """Replay is idempotent; ambiguous ACK never authorizes a second submission."""
         if not isinstance(event_id, str) or not event_id.strip():
             raise ValueError("event_id required")
+        if action != "FILL" and (type(fill) is not int or fill != 0):
+            raise ValueError("non-fill event cannot carry quantity")
         if event_id in self.seen_events:
             if self.seen_events[event_id] != (action, fill):
                 raise ValueError("event_id payload collision")
