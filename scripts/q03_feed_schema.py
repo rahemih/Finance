@@ -25,7 +25,7 @@ def parse_quote(raw: object) -> Quote | Quarantined:
     if set(raw) != {"venue", "symbol", "bid", "ask", "timestamp_ms"}:
         return Quarantined("invalid_fields")
     venue, symbol = raw["venue"], raw["symbol"]
-    if not all(type(v) is str and v and v == v.strip() for v in (venue, symbol)):
+    if not all(type(v) is str and v and v == v.strip() and v.isascii() and all(ch.isalnum() or ch in "._:-" for ch in v) for v in (venue, symbol)):
         return Quarantined("invalid_identity")
     timestamp = raw["timestamp_ms"]
     if type(timestamp) is not int or timestamp <= 0:
