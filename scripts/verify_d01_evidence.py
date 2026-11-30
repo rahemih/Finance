@@ -1,0 +1,60 @@
+"""D01 offline evidence gate: inspect sanitized owner observations, never connect to venues.
+
+Usage: python scripts/verify_d01_evidence.py evidence.json
+Exit 0 means evidence is complete for *review*, not trading authorization.
+"""
+import datetime as dt
+import json
+import sys
+
+VENUES = ("xchief_mt5_demo", "toobit")
+REQUIRED = ("observed_at_utc", "market_data_read_only", "timestamp_origin_verified",
+            "credential_scope_verified", "evidence_reference")
+
+
+def verify(record):
+    errors = []
+    if not isinstance(record, dict):
+        return ["root must be an object"]
+    for venue in VENUES:
+        item = record.get(venue)
+        if not isinstance(item, dict):
+            errors.append(f"{venue}: missing observation")
+            continue
+        for key in REQUIRED:
+            if key not in item:
+                errors.append(f"{venue}: missing {key}")
+        for key in ("market_data_read_only", "timestamp_origin_verified",
+                    "credential_scope_verified"):
+            if item.get(key) is not True:
+                errors.append(f"{venue}: {key} not independently evidenced")
+        stamp = item.get("observed_at_utc")
+        try:
+            parsed = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if parsed.tzinfo is None or parsed.utcoffset() != dt.timedelta(0):
+                raise ValueError("not UTC")
+        except (AttributeError, TypeError, ValueError):
+            errors.append(f"{venue}: invalid UTC observation timestamp")
+        ref = item.get("evidence_reference")
+        if not isinstance(ref, str) or not ref.strip():
+            errors.append(f"{venue}: missing sanitized evidence reference")
+    sandbox = record.get("toobit_sandbox")
+    if not isinstance(sandbox, dict) or sandbox.get("account_access_verified") is not True or not sandbox.get("official_evidence_reference"):
+        errors.append("Toobit external sandbox unverified: use local paper only")
+    return errors
+
+
+def main(path):
+    with open(path, encoding="utf-8") as stream:
+        record = json.load(stream)
+    errors = verify(record)
+    for error in errors:
+        print("BLOCKED:", error)
+    if errors:
+        return 1
+    print("EVIDENCE_READY_FOR_INDEPENDENT_REVIEW; NOT ORDER AUTHORIZATION")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1]) if len(sys.argv) == 2 else 2)
