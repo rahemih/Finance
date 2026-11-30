@@ -20,6 +20,8 @@ class QuoteSchemaTests(unittest.TestCase):
             ({**BASE, "venue": "synthetic\nother"}, "invalid_identity"),
             ({**BASE, "symbol": "EUR\x00USD"}, "invalid_identity"),
             ({**BASE, "symbol": "EUR/USD"}, "invalid_identity"),
+            ({**BASE, "venue": "A" * 65}, "invalid_identity"),
+            ({**BASE, "symbol": "A" * 100000}, "invalid_identity"),
             ({**BASE, "timestamp_ms": True}, "invalid_timestamp"),
             ({**BASE, "timestamp_ms": -1}, "invalid_timestamp"),
             ({**BASE, "timestamp_ms": 2**63}, "invalid_timestamp"),
