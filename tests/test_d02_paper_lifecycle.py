@@ -26,6 +26,19 @@ class PaperLifecycleTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         order.apply("cancel-after-fill", "CANCEL")
 
+    def test_conflicting_event_id_replay_is_rejected_without_mutation(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                order = PaperBook().create(venue, "BUY", "replay-1", 10)
+                self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
+                self.assertEqual(order.apply("fill", "FILL", fill=3), Status.PARTIAL)
+                self.assertEqual(order.apply("fill", "FILL", fill=3), Status.PARTIAL)
+                for action, amount in (("FILL", 4), ("CANCEL", 0), ("ACK", 0)):
+                    with self.assertRaisesRegex(ValueError, "payload collision"):
+                        order.apply("fill", action, fill=amount)
+                self.assertEqual((order.status, order.filled), (Status.PARTIAL, 3))
+                self.assertTrue(order.reconcile(reported_filled=3, reported_status=Status.PARTIAL))
+
     def test_partial_fill_cancel_and_reconcile(self):
         order = PaperBook().create("toobit_local_paper", "SELL", "cancel-1", 5)
         order.apply("ack", "ACK")
