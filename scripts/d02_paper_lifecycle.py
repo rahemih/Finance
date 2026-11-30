@@ -60,7 +60,8 @@ class PaperOrder:
 
     def reconcile(self, *, reported_filled: int, reported_status: Status) -> bool:
         """No mutation on discrepancy; fail closed for unknown external state."""
-        return (type(reported_filled) is int and reported_filled == self.filled
+        return (self.status not in (Status.PENDING, Status.UNKNOWN_ACK)
+                and type(reported_filled) is int and reported_filled == self.filled
                 and reported_status is self.status)
 
 
