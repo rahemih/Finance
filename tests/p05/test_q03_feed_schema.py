@@ -22,6 +22,8 @@ class QuoteSchemaTests(unittest.TestCase):
             ({**BASE, "symbol": "EUR/USD"}, "invalid_identity"),
             ({**BASE, "timestamp_ms": True}, "invalid_timestamp"),
             ({**BASE, "timestamp_ms": -1}, "invalid_timestamp"),
+            ({**BASE, "timestamp_ms": 2**63}, "invalid_timestamp"),
+            ({**BASE, "timestamp_ms": 2**63 - 1}, None),
             ({**BASE, "bid": float("nan")}, "invalid_price"),
             ({**BASE, "ask": "Infinity"}, "invalid_price"),
             ({**BASE, "bid": "-1"}, "invalid_price"),
@@ -32,7 +34,10 @@ class QuoteSchemaTests(unittest.TestCase):
         ]
         for value, reason in cases:
             with self.subTest(reason=reason, value=value):
-                self.assertEqual(parse_quote(value), Quarantined(reason))
+                if reason is None:
+                    self.assertIsInstance(parse_quote(value), Quote)
+                else:
+                    self.assertEqual(parse_quote(value), Quarantined(reason))
 
 
 if __name__ == "__main__":
