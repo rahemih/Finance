@@ -12,7 +12,11 @@ REQUIRED = ("observed_at_utc", "market_data_read_only", "timestamp_origin_verifi
             "credential_scope_verified", "evidence_reference")
 
 
-def verify(record):
+def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24)):
+    """Reject stale/future observations; caller may inject a deterministic UTC clock."""
+    now = now_utc if now_utc is not None else dt.datetime.now(dt.timezone.utc)
+    if now.tzinfo is None or now.utcoffset() != dt.timedelta(0):
+        raise ValueError("now_utc must be timezone-aware UTC")
     errors = []
     if not isinstance(record, dict):
         return ["root must be an object"]
@@ -33,6 +37,9 @@ def verify(record):
             parsed = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
             if parsed.tzinfo is None or parsed.utcoffset() != dt.timedelta(0):
                 raise ValueError("not UTC")
+            age = now - parsed
+            if age < dt.timedelta(0) or age > max_age:
+                errors.append(f"{venue}: stale or future observation")
         except (AttributeError, TypeError, ValueError):
             errors.append(f"{venue}: invalid UTC observation timestamp")
         ref = item.get("evidence_reference")
