@@ -80,6 +80,18 @@ class PaperLifecycleTests(unittest.TestCase):
                 self.assertEqual(order.seen_events, {})
                 self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
 
+    def test_existing_client_id_rejects_bool_quantity_before_replay(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                book = PaperBook()
+                original = book.create(venue, "BUY", "typed-id", 1)
+                with self.assertRaisesRegex(ValueError, "invalid paper order"):
+                    book.create(venue, "BUY", "typed-id", True)
+                self.assertIs(book.orders["typed-id"], original)
+                self.assertEqual(original.status, Status.PENDING)
+                self.assertEqual(original.seen_events, {})
+                self.assertIs(book.create(venue, "BUY", "typed-id", 1), original)
+
     def test_fail_closed_invalid_inputs_and_collision(self):
         book = PaperBook()
         for venue in ("toobit", "xchief_mt5_demo", ""):
