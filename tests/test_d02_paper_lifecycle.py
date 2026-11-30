@@ -1,0 +1,61 @@
+"""D02 offline synthetic-only tests: no network, broker SDK or credentials."""
+import unittest
+
+from scripts.d02_paper_lifecycle import PaperBook, Status
+
+
+class PaperLifecycleTests(unittest.TestCase):
+    def test_buy_sell_both_paper_adapters(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    book = PaperBook()
+                    order = book.create(venue, side, "same-client", 10)
+                    self.assertIs(book.create(venue, side, "same-client", 10), order)
+                    self.assertEqual(order.apply("timeout", "ACK_UNKNOWN"), Status.UNKNOWN_ACK)
+                    self.assertEqual(order.apply("timeout", "ACK_UNKNOWN"), Status.UNKNOWN_ACK)
+                    with self.assertRaises(ValueError):
+                        order.apply("retry-new-id", "ACK_UNKNOWN")
+                    self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
+                    self.assertEqual(order.apply("fill-1", "FILL", fill=4), Status.PARTIAL)
+                    self.assertEqual(order.apply("fill-1", "FILL", fill=4), Status.PARTIAL)
+                    self.assertFalse(order.reconcile(reported_filled=10, reported_status=Status.FILLED))
+                    self.assertTrue(order.reconcile(reported_filled=4, reported_status=Status.PARTIAL))
+                    self.assertEqual(order.apply("fill-2", "FILL", fill=6), Status.FILLED)
+                    self.assertTrue(order.reconcile(reported_filled=10, reported_status=Status.FILLED))
+                    with self.assertRaises(ValueError):
+                        order.apply("cancel-after-fill", "CANCEL")
+
+    def test_partial_fill_cancel_and_reconcile(self):
+        order = PaperBook().create("toobit_local_paper", "SELL", "cancel-1", 5)
+        order.apply("ack", "ACK")
+        order.apply("partial", "FILL", fill=2)
+        self.assertEqual(order.apply("cancel", "CANCEL"), Status.CANCELLED)
+        self.assertEqual(order.filled, 2)
+        self.assertTrue(order.reconcile(reported_filled=2, reported_status=Status.CANCELLED))
+        with self.assertRaises(ValueError):
+            order.apply("late-fill", "FILL", fill=3)
+
+    def test_fail_closed_invalid_inputs_and_collision(self):
+        book = PaperBook()
+        for venue in ("toobit", "xchief_mt5_demo", ""):
+            with self.assertRaises(ValueError):
+                book.create(venue, "BUY", "bad", 1)
+        with self.assertRaises(ValueError):
+            book.create("toobit_local_paper", "BUY", "bad", True)
+        order = book.create("toobit_local_paper", "BUY", "id-1", 3)
+        with self.assertRaises(ValueError):
+            book.create("toobit_local_paper", "SELL", "id-1", 3)
+        with self.assertRaises(ValueError):
+            order.apply("fill-before-ack", "FILL", fill=1)
+        self.assertEqual(order.status, Status.PENDING)
+        order.apply("ack", "ACK")
+        for amount in (0, -1, True, 4):
+            with self.assertRaises(ValueError):
+                order.apply(f"bad-{amount}", "FILL", fill=amount)
+        self.assertEqual(order.filled, 0)
+        self.assertFalse(order.reconcile(reported_filled=True, reported_status=Status.ACKED))
+
+
+if __name__ == "__main__":
+    unittest.main()
