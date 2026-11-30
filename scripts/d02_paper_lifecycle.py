@@ -27,12 +27,12 @@ class PaperOrder:
             raise ValueError("offline paper venue required")
         if self.side not in ("BUY", "SELL") or type(self.quantity) is not int or self.quantity <= 0:
             raise ValueError("invalid paper order")
-        if not isinstance(self.client_id, str) or not self.client_id.strip():
+        if (not isinstance(self.client_id, str) or not self.client_id.strip()\n                or self.client_id != self.client_id.strip()):
             raise ValueError("client_id required")
 
     def apply(self, event_id: str, action: str, *, fill: int = 0) -> Status:
         """Replay is idempotent; ambiguous ACK never authorizes a second submission."""
-        if not isinstance(event_id, str) or not event_id.strip():
+        if (not isinstance(event_id, str) or not event_id.strip()\n                or event_id != event_id.strip()):
             raise ValueError("event_id required")
         if action != "FILL" and (type(fill) is not int or fill != 0):
             raise ValueError("non-fill event cannot carry quantity")
