@@ -68,7 +68,7 @@ class PaperLifecycleTests(unittest.TestCase):
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
             with self.subTest(venue=venue):
                 book = PaperBook()
-                for bad_id in (" order", "order ", "  ", None, [], 123):
+                for bad_id in (" order", "order ", "  ", None, [], {}, 123):
                     with self.assertRaises(ValueError):
                         book.create(venue, "BUY", bad_id, 5)
                 self.assertEqual(book.orders, {})
