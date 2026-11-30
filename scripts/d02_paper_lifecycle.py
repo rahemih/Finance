@@ -1,0 +1,73 @@
+"""D02 deterministic paper-only order lifecycle. No network, venue SDK or order submission."""
+from dataclasses import dataclass, field
+from enum import Enum
+
+
+class Status(str, Enum):
+    PENDING = "PENDING"
+    UNKNOWN_ACK = "UNKNOWN_ACK"
+    ACKED = "ACKED"
+    PARTIAL = "PARTIAL"
+    FILLED = "FILLED"
+    CANCELLED = "CANCELLED"
+
+
+@dataclass
+class PaperOrder:
+    venue: str
+    side: str
+    client_id: str
+    quantity: int
+    status: Status = Status.PENDING
+    filled: int = 0
+    seen_events: set[str] = field(default_factory=set)
+
+    def __post_init__(self):
+        if self.venue not in ("xchief_mt5_paper", "toobit_local_paper"):
+            raise ValueError("offline paper venue required")
+        if self.side not in ("BUY", "SELL") or type(self.quantity) is not int or self.quantity <= 0:
+            raise ValueError("invalid paper order")
+        if not isinstance(self.client_id, str) or not self.client_id.strip():
+            raise ValueError("client_id required")
+
+    def apply(self, event_id: str, action: str, *, fill: int = 0) -> Status:
+        """Replay is idempotent; ambiguous ACK never authorizes a second submission."""
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise ValueError("event_id required")
+        if event_id in self.seen_events:
+            return self.status
+        if action == "ACK_UNKNOWN" and self.status == Status.PENDING:
+            self.status = Status.UNKNOWN_ACK
+        elif action == "ACK" and self.status in (Status.PENDING, Status.UNKNOWN_ACK):
+            self.status = Status.ACKED
+        elif action == "FILL" and self.status in (Status.ACKED, Status.PARTIAL):
+            if type(fill) is not int or not 0 < fill <= self.quantity - self.filled:
+                raise ValueError("invalid synthetic fill")
+            self.filled += fill
+            self.status = Status.FILLED if self.filled == self.quantity else Status.PARTIAL
+        elif action == "CANCEL" and self.status in (Status.ACKED, Status.PARTIAL):
+            self.status = Status.CANCELLED
+        else:
+            raise ValueError("unsafe or inconsistent lifecycle transition")
+        self.seen_events.add(event_id)
+        return self.status
+
+    def reconcile(self, *, reported_filled: int, reported_status: Status) -> bool:
+        """No mutation on discrepancy; fail closed for unknown external state."""
+        return (type(reported_filled) is int and reported_filled == self.filled
+                and reported_status is self.status)
+
+
+class PaperBook:
+    def __init__(self):
+        self.orders = {}
+
+    def create(self, venue: str, side: str, client_id: str, quantity: int) -> PaperOrder:
+        if client_id in self.orders:
+            existing = self.orders[client_id]
+            if (existing.venue, existing.side, existing.quantity) != (venue, side, quantity):
+                raise ValueError("client_id collision")
+            return existing
+        order = PaperOrder(venue, side, client_id, quantity)
+        self.orders[client_id] = order
+        return order
