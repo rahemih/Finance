@@ -68,6 +68,16 @@ class PaperBook:
     def __init__(self):
         self.orders = {}
 
+    def retry_lookup(self, venue: str, side: str, client_id: str, quantity: int) -> PaperOrder:
+        """Resolve an ambiguous ACK locally; never create or resubmit an order."""
+        candidate = PaperOrder(venue, side, client_id, quantity)
+        existing = self.orders.get(candidate.client_id)
+        if existing is None:
+            raise ValueError("unknown client_id; external retry forbidden")
+        if (existing.venue, existing.side, existing.quantity) != (venue, side, quantity):
+            raise ValueError("client_id collision")
+        return existing
+
     def create(self, venue: str, side: str, client_id: str, quantity: int) -> PaperOrder:
         # Validate even on replay: Python considers True == 1, so a bool quantity
         # must never silently pass the idempotency lookup for an existing order.
