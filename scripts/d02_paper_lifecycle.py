@@ -20,7 +20,7 @@ class PaperOrder:
     quantity: int
     status: Status = Status.PENDING
     filled: int = 0
-    seen_events: set[str] = field(default_factory=set)
+    seen_events: dict[str, tuple[str, int]] = field(default_factory=dict)
 
     def __post_init__(self):
         if self.venue not in ("xchief_mt5_paper", "toobit_local_paper"):
@@ -35,6 +35,8 @@ class PaperOrder:
         if not isinstance(event_id, str) or not event_id.strip():
             raise ValueError("event_id required")
         if event_id in self.seen_events:
+            if self.seen_events[event_id] != (action, fill):
+                raise ValueError("event_id payload collision")
             return self.status
         if action == "ACK_UNKNOWN" and self.status == Status.PENDING:
             self.status = Status.UNKNOWN_ACK
@@ -49,7 +51,7 @@ class PaperOrder:
             self.status = Status.CANCELLED
         else:
             raise ValueError("unsafe or inconsistent lifecycle transition")
-        self.seen_events.add(event_id)
+        self.seen_events[event_id] = (action, fill)
         return self.status
 
     def reconcile(self, *, reported_filled: int, reported_status: Status) -> bool:
