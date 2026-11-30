@@ -62,6 +62,22 @@ class D01EvidenceTests(unittest.TestCase):
                 self.assertTrue(any("stale or future" in e for e in verify(record, now_utc=now)))
         self.assertEqual(verify(sample(), now_utc=now), [])
 
+    def test_age_boundary_exactly_24_hours_is_reviewable_but_older_is_blocked(self):
+        record = sample()
+        record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-29T08:00:00Z"
+        self.assertEqual(verify(record, now_utc=FIXED_NOW), [])
+        record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-29T07:59:59Z"
+        self.assertTrue(any("stale or future" in e for e in verify(record, now_utc=FIXED_NOW)))
+
+    def test_both_venues_require_explicit_true_for_each_read_only_claim(self):
+        for venue in ("xchief_mt5_demo", "toobit"):
+            for field in ("market_data_read_only", "timestamp_origin_verified", "credential_scope_verified"):
+                for value in (False, None, 1, "true"):
+                    with self.subTest(venue=venue, field=field, value=value):
+                        record = sample()
+                        record[venue][field] = value
+                        self.assertTrue(any(field in e for e in verify(record, now_utc=FIXED_NOW)))
+
     def test_malformed_root_fails_closed(self):
         for value in (None, [], "invalid", 0):
             with self.subTest(value=value):
