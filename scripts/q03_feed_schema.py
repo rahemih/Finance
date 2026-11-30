@@ -1,0 +1,47 @@
+"""Q03: deterministic, offline quote validation and quarantine; no network or orders."""
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+from typing import Mapping
+
+
+@dataclass(frozen=True)
+class Quote:
+    venue: str
+    symbol: str
+    bid: Decimal
+    ask: Decimal
+    timestamp_ms: int
+
+
+@dataclass(frozen=True)
+class Quarantined:
+    reason: str
+
+
+def parse_quote(raw: object) -> Quote | Quarantined:
+    """Reject malformed observations without coercing timestamps or prices."""
+    if not isinstance(raw, Mapping):
+        return Quarantined("invalid_shape")
+    if set(raw) != {"venue", "symbol", "bid", "ask", "timestamp_ms"}:
+        return Quarantined("invalid_fields")
+    venue, symbol = raw["venue"], raw["symbol"]
+    if not all(type(v) is str and v and v == v.strip() for v in (venue, symbol)):
+        return Quarantined("invalid_identity")
+    timestamp = raw["timestamp_ms"]
+    if type(timestamp) is not int or timestamp <= 0:
+        return Quarantined("invalid_timestamp")
+    prices = []
+    for key in ("bid", "ask"):
+        value = raw[key]
+        if type(value) is not str or not value or value != value.strip():
+            return Quarantined("invalid_price")
+        try:
+            price = Decimal(value)
+        except InvalidOperation:
+            return Quarantined("invalid_price")
+        if not price.is_finite() or price <= 0:
+            return Quarantined("invalid_price")
+        prices.append(price)
+    if prices[0] > prices[1]:
+        return Quarantined("crossed_market")
+    return Quote(venue, symbol, prices[0], prices[1], timestamp)
