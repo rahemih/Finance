@@ -64,6 +64,22 @@ class PaperLifecycleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             order.apply("late-fill", "FILL", fill=3)
 
+    def test_noncanonical_identifiers_fail_before_book_or_event_mutation(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                book = PaperBook()
+                for bad_id in (" order", "order ", "  ", None, [], 123):
+                    with self.assertRaises(ValueError):
+                        book.create(venue, "BUY", bad_id, 5)
+                self.assertEqual(book.orders, {})
+                order = book.create(venue, "BUY", "order", 5)
+                for bad_event in (" ack", "ack ", " ", None, [], 123):
+                    with self.assertRaises(ValueError):
+                        order.apply(bad_event, "ACK")
+                self.assertEqual(order.status, Status.PENDING)
+                self.assertEqual(order.seen_events, {})
+                self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
+
     def test_fail_closed_invalid_inputs_and_collision(self):
         book = PaperBook()
         for venue in ("toobit", "xchief_mt5_demo", ""):
