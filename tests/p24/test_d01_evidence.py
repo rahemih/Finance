@@ -30,6 +30,13 @@ class D01EvidenceTests(unittest.TestCase):
         record["toobit_sandbox"]["account_access_verified"] = False
         self.assertTrue(any("local paper" in e for e in verify(record)))
 
+    def test_blank_or_nontext_official_sandbox_reference_blocks(self):
+        for reference in ("", "   ", 123, None):
+            with self.subTest(reference=reference):
+                record = sample()
+                record["toobit_sandbox"]["official_evidence_reference"] = reference
+                self.assertTrue(any("local paper" in e for e in verify(record)))
+
     def test_missing_read_only_scope_blocks(self):
         record = sample()
         record["toobit"]["credential_scope_verified"] = False
