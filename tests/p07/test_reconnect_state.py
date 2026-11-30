@@ -111,5 +111,18 @@ class ReconnectTests(unittest.TestCase):
         self.assertEqual(self.gate.observe(sequence=2, event_ns=112, now_ns=112), TickDecision.ACCEPT)
         self.assertEqual(self.gate.freshness(now_ns=112), TickDecision.ACCEPT)
 
+    def test_disconnected_observation_does_not_advance_tick_watermarks(self):
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=1, event_ns=100, now_ns=100), TickDecision.ACCEPT)
+        self.gate.disconnect()
+        # A transport callback arriving after disconnect must not mutate the
+        # accepted quote or observed clock; no external I/O is involved.
+        self.assertEqual(self.gate.observe(sequence=99, event_ns=1000, now_ns=1000), TickDecision.INVALID)
+        self.assertEqual(self.gate.ticks.last_sequence, 1)
+        self.assertEqual(self.gate.ticks.last_checked_now_ns, 100)
+        self.gate.reconnect()
+        self.assertEqual(self.gate.observe(sequence=2, event_ns=101, now_ns=101), TickDecision.ACCEPT)
+        self.assertEqual(self.gate.freshness(now_ns=101), TickDecision.ACCEPT)
+
 if __name__ == "__main__":
     unittest.main()
