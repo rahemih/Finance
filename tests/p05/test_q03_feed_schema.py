@@ -1,0 +1,33 @@
+"""Q03 deterministic, synthetic-only validation tests."""
+import unittest
+from scripts.q03_feed_schema import Quote, Quarantined, parse_quote
+
+
+BASE = {"venue": "synthetic", "symbol": "EURUSD", "bid": "1.0100", "ask": "1.0102", "timestamp_ms": 123456789}
+
+
+class QuoteSchemaTests(unittest.TestCase):
+    def test_valid(self):
+        result = parse_quote(BASE)
+        self.assertIsInstance(result, Quote)
+        self.assertEqual(str(result.bid), "1.0100")
+
+    def test_quarantine(self):
+        cases = [
+            (None, "invalid_shape"),
+            ({**BASE, "secret": "x"}, "invalid_fields"),
+            ({**BASE, "venue": " "}, "invalid_identity"),
+            ({**BASE, "timestamp_ms": True}, "invalid_timestamp"),
+            ({**BASE, "timestamp_ms": -1}, "invalid_timestamp"),
+            ({**BASE, "bid": float("nan")}, "invalid_price"),
+            ({**BASE, "ask": "Infinity"}, "invalid_price"),
+            ({**BASE, "bid": "-1"}, "invalid_price"),
+            ({**BASE, "bid": "1.0103"}, "crossed_market"),
+        ]
+        for value, reason in cases:
+            with self.subTest(reason=reason, value=value):
+                self.assertEqual(parse_quote(value), Quarantined(reason))
+
+
+if __name__ == "__main__":
+    unittest.main()
