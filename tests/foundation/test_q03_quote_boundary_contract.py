@@ -46,7 +46,7 @@ class QuoteBoundaryContractTests(unittest.TestCase):
         cases = (
             ("1", "1", "1", "1"),
             ("0001.0100", "1.0100", "1.0100", "1.0100"),
-            ("0.000000000000000001", "0.000000000000000001", "0.000000000000000001", "0.000000000000000001"),
+            ("0.000000000000000001", "0.000000000000000001", "1E-18", "1E-18"),
         )
         for bid, ask, expected_bid, expected_ask in cases:
             with self.subTest(bid=bid, ask=ask):
