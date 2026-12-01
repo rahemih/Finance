@@ -11,7 +11,7 @@ class TickFreshnessGate:
     last_seen: dict[tuple[str, str], tuple[int, str, str]] = field(default_factory=dict)
 
     def accept(self, quote: Quote | Quarantined, now_ms: int) -> str:
-        if type(self.max_age_ms) is not int or self.max_age_ms < 0:
+        if type(self.max_age_ms) is not int or not 0 <= self.max_age_ms <= 2**63 - 1:
             return "invalid_policy"
         if type(now_ms) is not int or now_ms <= 0 or now_ms > 2**63 - 1:
             return "invalid_clock"
