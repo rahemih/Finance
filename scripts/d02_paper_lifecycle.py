@@ -43,6 +43,10 @@ class PaperOrder:
                 or event_id != event_id.strip()
                 or any(ord(char) < 32 or ord(char) == 127 for char in event_id)):
             raise ValueError("event_id required")
+        # Validate fill types before replay lookup: bool compares equal to int in Python.
+        # A forged replay with fill=True must not match a recorded fill=1.
+        if action == "FILL" and type(fill) is not int:
+            raise ValueError("invalid synthetic fill")
         if action != "FILL" and (type(fill) is not int or fill != 0):
             raise ValueError("non-fill event cannot carry quantity")
         if event_id in self.seen_events:
