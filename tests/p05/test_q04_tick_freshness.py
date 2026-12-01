@@ -55,6 +55,19 @@ class TickGateTests(unittest.TestCase):
         self.assertEqual(gate.accept(q(venue="beta", timestamp_ms=1001), 1001), "accepted")
         self.assertEqual(gate.accept(q(venue="alpha", timestamp_ms=999), 1001), "out_of_order")
 
+    def test_direct_quote_schema_bypass_rejected(self):
+        gate = TickFreshnessGate(100)
+        invalid = (
+            Quote(" bad", "EURUSD", Decimal("1"), Decimal("2"), 1000),
+            Quote("synthetic", "EUR USD", Decimal("1"), Decimal("2"), 1000),
+            Quote("synthetic", "EURUSD", Decimal("1e30"), Decimal("2e30"), 1000),
+            Quote("synthetic", "EURUSD", Decimal("0.0000000000000000001"), Decimal("1"), 1000),
+        )
+        for quote in invalid:
+            with self.subTest(quote=repr(quote)):
+                self.assertEqual(gate.accept(quote, 1000), "quarantined")
+                self.assertEqual(gate.last_seen, {})
+
     def test_direct_quote_bypass_is_quarantined_without_watermark_mutation(self):
         gate = TickFreshnessGate(100)
         baseline = q()
