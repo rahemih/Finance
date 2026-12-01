@@ -5,6 +5,28 @@ from scripts.d02_paper_lifecycle import PaperBook, Status
 
 
 class PaperLifecycleTests(unittest.TestCase):
+    def test_string_subclasses_cannot_spoof_venue_side_or_ids(self):
+        class Spoof(str):
+            pass
+
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                book = PaperBook()
+                for args in (
+                    (Spoof(venue), "BUY", "safe", 2),
+                    (venue, Spoof("BUY"), "safe", 2),
+                    (venue, "BUY", Spoof("safe"), 2),
+                ):
+                    with self.assertRaises(ValueError):
+                        book.create(*args)
+                self.assertEqual(book.orders, {})
+                order = book.create(venue, "BUY", "safe", 2)
+                with self.assertRaises(ValueError):
+                    order.apply(Spoof("ack"), "ACK")
+                self.assertEqual(order.status, Status.PENDING)
+                self.assertEqual(order.seen_events, {})
+                self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
+
     def test_control_character_ids_fail_closed_for_both_paper_venues(self):
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
             with self.subTest(venue=venue):
