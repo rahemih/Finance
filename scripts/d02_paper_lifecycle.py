@@ -91,6 +91,8 @@ class PaperBook:
             raise ValueError("unknown client_id; external retry forbidden")
         if (existing.venue, existing.side, existing.quantity) != (venue, side, quantity):
             raise ValueError("client_id collision")
+        if existing.status is not Status.UNKNOWN_ACK:
+            raise ValueError("retry lookup requires unresolved ACK")
         return existing
 
     def create(self, venue: str, side: str, client_id: str, quantity: int) -> PaperOrder:
