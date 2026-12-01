@@ -120,6 +120,19 @@ class PaperLifecycleTests(unittest.TestCase):
                 self.assertEqual(order.status, Status.ACKED)
                 self.assertEqual(order.seen_events, {"ack": ("ACK", 0)})
 
+    def test_fill_replay_rejects_bool_and_noninteger_payload_without_mutation(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                order = PaperBook().create(venue, "BUY", "strict-fill", 3)
+                order.apply("ack", "ACK")
+                self.assertEqual(order.apply("fill-1", "FILL", fill=1), Status.PARTIAL)
+                for invalid in (True, 1.0, "1", None):
+                    with self.assertRaisesRegex(ValueError, "invalid synthetic fill"):
+                        order.apply("fill-1", "FILL", fill=invalid)
+                self.assertEqual(order.filled, 1)
+                self.assertEqual(order.seen_events["fill-1"], ("FILL", 1))
+                self.assertEqual(order.apply("fill-1", "FILL", fill=1), Status.PARTIAL)
+
     def test_partial_fill_cancel_and_reconcile(self):
         order = PaperBook().create("toobit_local_paper", "SELL", "cancel-1", 5)
         order.apply("ack", "ACK")
