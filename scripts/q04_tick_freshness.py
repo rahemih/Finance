@@ -1,5 +1,6 @@
 """Synthetic-only, fail-closed tick ordering gate (Q04)."""
 from dataclasses import dataclass, field
+from decimal import Decimal
 from scripts.q03_feed_schema import Quote, Quarantined
 
 
@@ -14,6 +15,13 @@ class TickFreshnessGate:
         if type(now_ms) is not int or now_ms <= 0 or now_ms > 2**63 - 1:
             return "invalid_clock"
         if not isinstance(quote, Quote):
+            return "quarantined"
+        if (type(quote.timestamp_ms) is not int or not 0 < quote.timestamp_ms <= 2**63 - 1
+                or type(quote.venue) is not str or not quote.venue
+                or type(quote.symbol) is not str or not quote.symbol
+                or type(quote.bid) is not Decimal or type(quote.ask) is not Decimal
+                or not quote.bid.is_finite() or not quote.ask.is_finite()
+                or quote.bid <= 0 or quote.ask < quote.bid):
             return "quarantined"
         if quote.timestamp_ms > now_ms:
             return "future_tick"
