@@ -1,5 +1,7 @@
 """Offline synthetic Q04 ordering and freshness acceptance tests."""
 import unittest
+from decimal import Decimal
+from scripts.q03_feed_schema import Quote
 from scripts.q03_feed_schema import parse_quote
 from scripts.q04_tick_freshness import TickFreshnessGate
 
@@ -52,6 +54,23 @@ class TickGateTests(unittest.TestCase):
         self.assertEqual(gate.accept(q(venue="alpha"), 1000), "duplicate")
         self.assertEqual(gate.accept(q(venue="beta", timestamp_ms=1001), 1001), "accepted")
         self.assertEqual(gate.accept(q(venue="alpha", timestamp_ms=999), 1001), "out_of_order")
+
+    def test_direct_quote_bypass_is_quarantined_without_watermark_mutation(self):
+        gate = TickFreshnessGate(100)
+        baseline = q()
+        self.assertEqual(gate.accept(baseline, 1000), "accepted")
+        snapshot = dict(gate.last_seen)
+        invalid = (
+            Quote("synthetic", "EURUSD", Decimal("1"), Decimal("2"), True),
+            Quote("synthetic", "EURUSD", Decimal("1"), Decimal("2"), -1),
+            Quote("synthetic", "EURUSD", Decimal("NaN"), Decimal("2"), 1001),
+            Quote("synthetic", "EURUSD", Decimal("2"), Decimal("1"), 1001),
+            Quote("", "EURUSD", Decimal("1"), Decimal("2"), 1001),
+        )
+        for quote in invalid:
+            with self.subTest(quote=repr(quote)):
+                self.assertEqual(gate.accept(quote, 1001), "quarantined")
+                self.assertEqual(gate.last_seen, snapshot)
 
 if __name__ == "__main__":
     unittest.main()
