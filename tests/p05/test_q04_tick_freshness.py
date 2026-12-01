@@ -28,6 +28,14 @@ class TickGateTests(unittest.TestCase):
         self.assertEqual(gate.accept(q(symbol="BTCUSDT"), 1000), "accepted")
         self.assertEqual(TickFreshnessGate(-1).accept(q(), 1000), "invalid_policy")
 
+    def test_out_of_range_policy_fails_closed(self):
+        for invalid_age in (2**63, 2**80, True, 1.5):
+            with self.subTest(max_age_ms=invalid_age):
+                gate = TickFreshnessGate(invalid_age)
+                self.assertEqual(gate.accept(q(), 1000), "invalid_policy")
+                self.assertEqual(gate.last_seen, {})
+        self.assertEqual(TickFreshnessGate(2**63 - 1).accept(q(), 1000), "accepted")
+
     def test_rejected_ticks_never_advance_watermark(self):
         gate = TickFreshnessGate(100)
         self.assertEqual(gate.accept(q(timestamp_ms=1000), 1000), "accepted")
