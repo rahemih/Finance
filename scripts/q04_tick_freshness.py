@@ -8,7 +8,7 @@ from scripts.q03_feed_schema import Quote, Quarantined
 @dataclass
 class TickFreshnessGate:
     max_age_ms: int
-    last_seen: dict[tuple[str, str], tuple[int, str, str]] = field(default_factory=dict)
+    last_seen: dict[tuple[str, str], tuple[int, Decimal, Decimal]] = field(default_factory=dict)
 
     def accept(self, quote: Quote | Quarantined, now_ms: int) -> str:
         if type(self.max_age_ms) is not int or not 0 <= self.max_age_ms <= 2**63 - 1:
@@ -43,6 +43,6 @@ class TickFreshnessGate:
             if quote.timestamp_ms < previous[0]:
                 return "out_of_order"
             if quote.timestamp_ms == previous[0]:
-                return "duplicate" if (str(quote.bid), str(quote.ask)) == previous[1:] else "timestamp_conflict"
-        self.last_seen[key] = (quote.timestamp_ms, str(quote.bid), str(quote.ask))
+                return "duplicate" if (quote.bid, quote.ask) == previous[1:] else "timestamp_conflict"
+        self.last_seen[key] = (quote.timestamp_ms, quote.bid, quote.ask)
         return "accepted"
