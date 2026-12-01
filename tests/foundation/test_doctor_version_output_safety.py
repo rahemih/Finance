@@ -55,7 +55,7 @@ class DoctorCollectBoundaryTests(unittest.TestCase):
                         return "SYNTHETIC_SECRET_MARKER\\n1.2.3"
                     return versions[argv[0]]
 
-                with patch.object(doctor, "run_capture", side_effect=fake_capture), \\
+                with patch.object(doctor, "run_capture", side_effect=fake_capture), \
                      patch.object(doctor, "check_command", return_value=True):
                     report = doctor.collect()
                 self.assertEqual(report["checks"][tool]["actual"], "INVALID_OUTPUT")
