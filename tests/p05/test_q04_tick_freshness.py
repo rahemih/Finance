@@ -72,6 +72,14 @@ class TickGateTests(unittest.TestCase):
         self.assertEqual(gate.accept(q(venue="beta", timestamp_ms=1001), 1001), "accepted")
         self.assertEqual(gate.accept(q(venue="alpha", timestamp_ms=999), 1001), "out_of_order")
 
+    def test_freshness_threshold_is_inclusive_and_rejection_preserves_state(self):
+        gate = TickFreshnessGate(100)
+        self.assertEqual(gate.accept(q(timestamp_ms=1000), 1100), "accepted")
+        baseline = dict(gate.last_seen)
+        self.assertEqual(gate.accept(q(timestamp_ms=1001), 1102), "stale_tick")
+        self.assertEqual(gate.last_seen, baseline)
+        self.assertEqual(gate.accept(q(timestamp_ms=1001), 1101), "accepted")
+
     def test_direct_quote_schema_bypass_rejected(self):
         gate = TickFreshnessGate(100)
         invalid = (
