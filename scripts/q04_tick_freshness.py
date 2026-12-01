@@ -1,6 +1,7 @@
 """Synthetic-only, fail-closed tick ordering gate (Q04)."""
 from dataclasses import dataclass, field
 from decimal import Decimal
+from scripts.q03_feed_schema import parse_quote
 from scripts.q03_feed_schema import Quote, Quarantined
 
 
@@ -22,6 +23,15 @@ class TickFreshnessGate:
                 or type(quote.bid) is not Decimal or type(quote.ask) is not Decimal
                 or not quote.bid.is_finite() or not quote.ask.is_finite()
                 or quote.bid <= 0 or quote.ask < quote.bid):
+            return "quarantined"
+        # Directly constructed Quote objects must satisfy the same schema as parsed feeds.
+        checked = parse_quote({
+            "venue": quote.venue, "symbol": quote.symbol,
+            "bid": format(quote.bid, "f") if quote.bid.is_finite() and quote.bid.adjusted() <= 18 and quote.bid.adjusted() >= -18 else "",
+            "ask": format(quote.ask, "f") if quote.ask.is_finite() and quote.ask.adjusted() <= 18 and quote.ask.adjusted() >= -18 else "",
+            "timestamp_ms": quote.timestamp_ms,
+        })
+        if not isinstance(checked, Quote):
             return "quarantined"
         if quote.timestamp_ms > now_ms:
             return "future_tick"
