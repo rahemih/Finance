@@ -44,17 +44,17 @@ class QuoteBoundaryContractTests(unittest.TestCase):
         # A zero-spread synthetic quote is not a crossed market. Downstream
         # freshness checks must receive the original exact Decimal values.
         cases = (
-            ("1", "1"),
-            ("0001.0100", "1.0100"),
-            ("0.000000000000000001", "0.000000000000000001"),
+            ("1", "1", "1", "1"),
+            ("0001.0100", "1.0100", "1.0100", "1.0100"),
+            ("0.000000000000000001", "0.000000000000000001", "0.000000000000000001", "0.000000000000000001"),
         )
-        for bid, ask in cases:
+        for bid, ask, expected_bid, expected_ask in cases:
             with self.subTest(bid=bid, ask=ask):
                 raw = {**BASE, "bid": bid, "ask": ask}
                 result = parse_quote(raw)
                 self.assertIsInstance(result, Quote)
-                self.assertEqual(str(result.bid), bid)
-                self.assertEqual(str(result.ask), ask)
+                self.assertEqual(str(result.bid), expected_bid)
+                self.assertEqual(str(result.ask), expected_ask)
                 self.assertEqual(raw["bid"], bid)
                 self.assertEqual(raw["ask"], ask)
 
