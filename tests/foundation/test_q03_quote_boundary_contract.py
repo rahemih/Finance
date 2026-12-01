@@ -40,6 +40,24 @@ class QuoteBoundaryContractTests(unittest.TestCase):
                 self.assertEqual(parse_quote(raw), Quarantined(reason))
                 self.assertEqual(raw, before)
 
+    def test_equal_prices_and_decimal_precision_are_preserved(self):
+        # A zero-spread synthetic quote is not a crossed market. Downstream
+        # freshness checks must receive the original exact Decimal values.
+        cases = (
+            ("1", "1"),
+            ("0001.0100", "1.0100"),
+            ("0.000000000000000001", "0.000000000000000001"),
+        )
+        for bid, ask in cases:
+            with self.subTest(bid=bid, ask=ask):
+                raw = {**BASE, "bid": bid, "ask": ask}
+                result = parse_quote(raw)
+                self.assertIsInstance(result, Quote)
+                self.assertEqual(str(result.bid), bid)
+                self.assertEqual(str(result.ask), ask)
+                self.assertEqual(raw["bid"], bid)
+                self.assertEqual(raw["ask"], ask)
+
     def test_missing_field_quarantined(self):
         for field in BASE:
             with self.subTest(field=field):
