@@ -28,18 +28,18 @@ class PaperOrder:
                 or self.filled != 0 or type(self.seen_events) is not dict
                 or self.seen_events):
             raise ValueError("paper order must start pending and unfilled")
-        if self.venue not in ("xchief_mt5_paper", "toobit_local_paper"):
+        if type(self.venue) is not str or self.venue not in ("xchief_mt5_paper", "toobit_local_paper"):
             raise ValueError("offline paper venue required")
-        if self.side not in ("BUY", "SELL") or type(self.quantity) is not int or self.quantity <= 0:
+        if type(self.side) is not str or self.side not in ("BUY", "SELL") or type(self.quantity) is not int or self.quantity <= 0:
             raise ValueError("invalid paper order")
-        if (not isinstance(self.client_id, str) or not self.client_id.strip()
+        if (type(self.client_id) is not str or not self.client_id.strip()
                 or self.client_id != self.client_id.strip()
                 or any(ord(char) < 32 or ord(char) == 127 for char in self.client_id)):
             raise ValueError("client_id required")
 
     def apply(self, event_id: str, action: str, *, fill: int = 0) -> Status:
         """Replay is idempotent; ambiguous ACK never authorizes a second submission."""
-        if (not isinstance(event_id, str) or not event_id.strip()
+        if (type(event_id) is not str or not event_id.strip()
                 or event_id != event_id.strip()
                 or any(ord(char) < 32 or ord(char) == 127 for char in event_id)):
             raise ValueError("event_id required")
