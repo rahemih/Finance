@@ -50,7 +50,8 @@ class PaperOrder:
         if action != "FILL" and (type(fill) is not int or fill != 0):
             raise ValueError("non-fill event cannot carry quantity")
         if event_id in self.seen_events:
-            if self.seen_events[event_id] != (action, fill):
+            # Exact action type matters: a string-like spoof must not reuse an event.
+            if type(action) is not str or self.seen_events[event_id] != (action, fill):
                 raise ValueError("event_id payload collision")
             return self.status
         if action == "ACK_UNKNOWN" and self.status == Status.PENDING:
