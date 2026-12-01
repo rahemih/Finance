@@ -5,6 +5,22 @@ from scripts.d02_paper_lifecycle import PaperBook, Status
 
 
 class PaperLifecycleTests(unittest.TestCase):
+    def test_control_character_ids_fail_closed_for_both_paper_venues(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                book = PaperBook()
+                for invalid in ("id\nnext", "id\tpart", "id\x00part", "id\x7fpart"):
+                    with self.assertRaises(ValueError):
+                        book.create(venue, "BUY", invalid, 3)
+                self.assertEqual(book.orders, {})
+                order = book.create(venue, "BUY", "safe-id", 3)
+                for invalid in ("evt\nnext", "evt\tpart", "evt\x00part", "evt\x7fpart"):
+                    with self.assertRaises(ValueError):
+                        order.apply(invalid, "ACK")
+                self.assertEqual(order.status, Status.PENDING)
+                self.assertEqual(order.seen_events, {})
+                self.assertEqual(order.apply("safe-event", "ACK"), Status.ACKED)
+
     def test_forged_initial_state_is_rejected_for_both_paper_venues(self):
         from scripts.d02_paper_lifecycle import PaperOrder
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
