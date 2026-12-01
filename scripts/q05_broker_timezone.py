@@ -23,6 +23,10 @@ def validate_broker_time(timestamp_ms: object, offset: object) -> BrokerTimeEvid
         match = _OFFSET.fullmatch(offset)
         if match is None:
             return "missing_or_invalid_offset"
+        # RFC 3339 -00:00 means the local offset is unknown, not UTC.
+        # Do not silently interpret an unknown broker timezone as zero.
+        if offset == "-00:00":
+            return "unknown_offset"
         hours, mins = int(match[2]), int(match[3])
         if hours == 14 and mins != 0:
             return "invalid_offset_range"
