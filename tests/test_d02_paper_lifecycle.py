@@ -101,6 +101,21 @@ class PaperLifecycleTests(unittest.TestCase):
                     self.assertEqual(order.seen_events, {"unknown": ("ACK_UNKNOWN", 0)})
                     self.assertEqual(len(book.orders), 1)
 
+    def test_retry_lookup_requires_unresolved_ack_for_both_paper_venues(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                book = PaperBook()
+                order = book.create(venue, "BUY", "lookup-state", 3)
+                with self.assertRaisesRegex(ValueError, "unresolved ACK"):
+                    book.retry_lookup(venue, "BUY", "lookup-state", 3)
+                order.apply("unknown", "ACK_UNKNOWN")
+                self.assertIs(book.retry_lookup(venue, "BUY", "lookup-state", 3), order)
+                order.apply("ack", "ACK")
+                with self.assertRaisesRegex(ValueError, "unresolved ACK"):
+                    book.retry_lookup(venue, "BUY", "lookup-state", 3)
+                self.assertEqual(order.status, Status.ACKED)
+                self.assertEqual(len(book.orders), 1)
+
     def test_unknown_ack_never_counts_as_reconciled(self):
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
             for side in ("BUY", "SELL"):
