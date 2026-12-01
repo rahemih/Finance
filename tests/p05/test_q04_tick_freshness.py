@@ -36,6 +36,15 @@ class TickGateTests(unittest.TestCase):
                 self.assertEqual(gate.last_seen, {})
         self.assertEqual(TickFreshnessGate(2**63 - 1).accept(q(), 1000), "accepted")
 
+    def test_equivalent_decimal_scale_is_duplicate_not_conflict(self):
+        gate = TickFreshnessGate(100)
+        self.assertEqual(gate.accept(q(bid="1.01", ask="1.02"), 1000), "accepted")
+        snapshot = dict(gate.last_seen)
+        self.assertEqual(gate.accept(q(bid="1.010", ask="1.020"), 1000), "duplicate")
+        self.assertEqual(gate.last_seen, snapshot)
+        self.assertEqual(gate.accept(q(bid="1.011", ask="1.020"), 1000), "timestamp_conflict")
+        self.assertEqual(gate.last_seen, snapshot)
+
     def test_rejected_ticks_never_advance_watermark(self):
         gate = TickFreshnessGate(100)
         self.assertEqual(gate.accept(q(timestamp_ms=1000), 1000), "accepted")
