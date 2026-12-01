@@ -26,5 +26,32 @@ class TickGateTests(unittest.TestCase):
         self.assertEqual(gate.accept(q(symbol="BTCUSDT"), 1000), "accepted")
         self.assertEqual(TickFreshnessGate(-1).accept(q(), 1000), "invalid_policy")
 
+    def test_rejected_ticks_never_advance_watermark(self):
+        gate = TickFreshnessGate(100)
+        self.assertEqual(gate.accept(q(timestamp_ms=1000), 1000), "accepted")
+        baseline = dict(gate.last_seen)
+        rejected = (
+            (q(timestamp_ms=999), 1000, "out_of_order"),
+            (q(timestamp_ms=1000, bid="1.00"), 1000, "timestamp_conflict"),
+            (q(timestamp_ms=1001), 1000, "future_tick"),
+            (q(timestamp_ms=1001), 1102, "stale_tick"),
+            (q(bid="-1"), 1000, "quarantined"),
+        )
+        for quote, clock, reason in rejected:
+            with self.subTest(reason=reason):
+                self.assertEqual(gate.accept(quote, clock), reason)
+                self.assertEqual(gate.last_seen, baseline)
+        self.assertEqual(gate.accept(q(timestamp_ms=1001), 1001), "accepted")
+
+    def test_venue_symbol_watermarks_are_independent(self):
+        gate = TickFreshnessGate(100)
+        self.assertEqual(gate.accept(q(venue="alpha"), 1000), "accepted")
+        self.assertEqual(gate.accept(q(venue="beta"), 1000), "accepted")
+        self.assertEqual(gate.accept(q(symbol="GBPUSD"), 1000), "accepted")
+        self.assertEqual(len(gate.last_seen), 3)
+        self.assertEqual(gate.accept(q(venue="alpha"), 1000), "duplicate")
+        self.assertEqual(gate.accept(q(venue="beta", timestamp_ms=1001), 1001), "accepted")
+        self.assertEqual(gate.accept(q(venue="alpha", timestamp_ms=999), 1001), "out_of_order")
+
 if __name__ == "__main__":
     unittest.main()
