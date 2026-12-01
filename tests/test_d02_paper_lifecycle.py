@@ -133,6 +133,18 @@ class PaperLifecycleTests(unittest.TestCase):
                 self.assertEqual(order.seen_events["fill-1"], ("FILL", 1))
                 self.assertEqual(order.apply("fill-1", "FILL", fill=1), Status.PARTIAL)
 
+    def test_replay_rejects_non_string_action_without_mutation(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                order = PaperBook().create(venue, "BUY", "action-type", 3)
+                order.apply("ack", "ACK")
+                class Spoof(str):
+                    pass
+                with self.assertRaises(ValueError):
+                    order.apply("ack", Spoof("ACK"))
+                self.assertEqual(order.status, Status.ACKED)
+                self.assertEqual(order.seen_events, {"ack": ("ACK", 0)})
+
     def test_partial_fill_cancel_and_reconcile(self):
         order = PaperBook().create("toobit_local_paper", "SELL", "cancel-1", 5)
         order.apply("ack", "ACK")
