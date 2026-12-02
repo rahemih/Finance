@@ -34,14 +34,14 @@ class PaperOrder:
             raise ValueError("invalid paper order")
         if (type(self.client_id) is not str or not self.client_id.strip()
                 or self.client_id != self.client_id.strip()
-                or any(ord(char) < 32 or ord(char) == 127 for char in self.client_id)):
+                or any(not char.isprintable() for char in self.client_id)):
             raise ValueError("client_id required")
 
     def apply(self, event_id: str, action: str, *, fill: int = 0) -> Status:
         """Replay is idempotent; ambiguous ACK never authorizes a second submission."""
         if (type(event_id) is not str or not event_id.strip()
                 or event_id != event_id.strip()
-                or any(ord(char) < 32 or ord(char) == 127 for char in event_id)):
+                or any(not char.isprintable() for char in event_id)):
             raise ValueError("event_id required")
         if type(action) is not str:
             raise ValueError("action must be a plain string")
