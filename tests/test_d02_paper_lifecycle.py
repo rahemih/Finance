@@ -294,5 +294,28 @@ class PaperLifecycleTests(unittest.TestCase):
                 self.assertEqual(order.seen_events, {})
                 self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
 
+    def test_reconciliation_mismatch_is_read_only_for_both_paper_venues(self):
+        # Mismatched or forged observations must not mutate local lifecycle state.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                order = PaperBook().create(venue, "SELL", "reconcile-readonly", 5)
+                order.apply("ack", "ACK")
+                order.apply("partial", "FILL", fill=2)
+                snapshot = (order.status, order.filled, dict(order.seen_events))
+                for reported_filled, reported_status in (
+                    (5, Status.FILLED), (2, Status.CANCELLED),
+                    (True, Status.PARTIAL), (2, "PARTIAL"),
+                ):
+                    self.assertFalse(order.reconcile(
+                        reported_filled=reported_filled,
+                        reported_status=reported_status,
+                    ))
+                    self.assertEqual(
+                        (order.status, order.filled, order.seen_events), snapshot
+                    )
+                self.assertTrue(order.reconcile(
+                    reported_filled=2, reported_status=Status.PARTIAL
+                ))
+
 if __name__ == "__main__":
     unittest.main()
