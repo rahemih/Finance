@@ -192,6 +192,23 @@ class PaperLifecycleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             order.apply("late-fill", "FILL", fill=3)
 
+    def test_cancel_after_partial_fill_is_terminal_on_both_paper_venues(self):
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    order = PaperBook().create(venue, side, "cancel-terminal", 5)
+                    order.apply("ack", "ACK")
+                    order.apply("partial", "FILL", fill=2)
+                    self.assertEqual(order.apply("cancel", "CANCEL"), Status.CANCELLED)
+                    self.assertEqual(order.apply("cancel", "CANCEL"), Status.CANCELLED)
+                    self.assertTrue(order.reconcile(reported_filled=2, reported_status=Status.CANCELLED))
+                    for action, fill in (("FILL", 3), ("ACK", 0), ("CANCEL", 0)):
+                        with self.assertRaises(ValueError):
+                            order.apply("late-" + action, action, fill=fill)
+                    self.assertEqual(order.filled, 2)
+                    self.assertEqual(order.status, Status.CANCELLED)
+                    self.assertEqual(len(order.seen_events), 3)
+
     def test_noncanonical_identifiers_fail_before_book_or_event_mutation(self):
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
             with self.subTest(venue=venue):
