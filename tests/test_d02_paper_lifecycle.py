@@ -241,5 +241,22 @@ class PaperLifecycleTests(unittest.TestCase):
         self.assertFalse(order.reconcile(reported_filled=True, reported_status=Status.ACKED))
 
 
+    def test_nonprinting_unicode_identifiers_fail_closed(self):
+        # Zero-width and Unicode line separators must not hide event/client identity.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                book = PaperBook()
+                for bad_id in ("id\u200bhidden", "id\u2028next", "id\u2060hidden"):
+                    with self.assertRaises(ValueError):
+                        book.create(venue, "BUY", bad_id, 3)
+                self.assertEqual(book.orders, {})
+                order = book.create(venue, "BUY", "safe", 3)
+                for bad_event in ("evt\u200bhidden", "evt\u2028next", "evt\u2060hidden"):
+                    with self.assertRaises(ValueError):
+                        order.apply(bad_event, "ACK")
+                self.assertEqual(order.status, Status.PENDING)
+                self.assertEqual(order.seen_events, {})
+                self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
+
 if __name__ == "__main__":
     unittest.main()
