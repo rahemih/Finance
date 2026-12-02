@@ -336,5 +336,21 @@ class PaperLifecycleTests(unittest.TestCase):
                     self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
                     self.assertEqual(order.apply("fill", "FILL", fill=4), Status.FILLED)
 
+    def test_terminal_fill_rejects_late_events_without_state_mutation(self):
+        # A fully filled paper order must never accept another distinct event.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    order = PaperBook().create(venue, side, "terminal-fill", 3)
+                    order.apply("ack", "ACK")
+                    order.apply("filled", "FILL", fill=3)
+                    snapshot = (order.status, order.filled, dict(order.seen_events))
+                    for action, fill in (("FILL", 1), ("CANCEL", 0), ("ACK", 0), ("ACK_UNKNOWN", 0)):
+                        with self.assertRaises(ValueError):
+                            order.apply("late-" + action, action, fill=fill)
+                        self.assertEqual((order.status, order.filled, order.seen_events), snapshot)
+                    self.assertEqual(order.apply("filled", "FILL", fill=3), Status.FILLED)
+                    self.assertTrue(order.reconcile(reported_filled=3, reported_status=Status.FILLED))
+
 if __name__ == "__main__":
     unittest.main()
