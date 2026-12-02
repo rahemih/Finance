@@ -317,5 +317,24 @@ class PaperLifecycleTests(unittest.TestCase):
                     reported_filled=2, reported_status=Status.PARTIAL
                 ))
 
+    def test_unknown_ack_blocks_fill_and_cancel_until_ack_resolution(self):
+        # Ambiguous broker acknowledgement must never imply an executable order.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    order = PaperBook().create(venue, side, "ack-gate", 4)
+                    self.assertEqual(order.apply("timeout", "ACK_UNKNOWN"), Status.UNKNOWN_ACK)
+                    for action, fill in (("FILL", 1), ("CANCEL", 0)):
+                        with self.assertRaisesRegex(ValueError, "unsafe or inconsistent"):
+                            order.apply("unsafe-" + action, action, fill=fill)
+                    self.assertEqual(order.status, Status.UNKNOWN_ACK)
+                    self.assertEqual(order.filled, 0)
+                    self.assertEqual(order.seen_events, {"timeout": ("ACK_UNKNOWN", 0)})
+                    self.assertFalse(order.reconcile(
+                        reported_filled=0, reported_status=Status.UNKNOWN_ACK
+                    ))
+                    self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
+                    self.assertEqual(order.apply("fill", "FILL", fill=4), Status.FILLED)
+
 if __name__ == "__main__":
     unittest.main()
