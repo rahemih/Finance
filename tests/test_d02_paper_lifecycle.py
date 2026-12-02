@@ -258,6 +258,25 @@ class PaperLifecycleTests(unittest.TestCase):
         self.assertFalse(order.reconcile(reported_filled=True, reported_status=Status.ACKED))
 
 
+    def test_cross_venue_client_id_collision_never_reuses_order(self):
+        # A local paper identifier must never alias a different venue's order.
+        for first, second in (
+            ("xchief_mt5_paper", "toobit_local_paper"),
+            ("toobit_local_paper", "xchief_mt5_paper"),
+        ):
+            with self.subTest(first=first, second=second):
+                book = PaperBook()
+                order = book.create(first, "BUY", "shared-id", 4)
+                order.apply("ack", "ACK")
+                with self.assertRaisesRegex(ValueError, "client_id collision"):
+                    book.create(second, "BUY", "shared-id", 4)
+                with self.assertRaisesRegex(ValueError, "client_id collision"):
+                    book.retry_lookup(second, "BUY", "shared-id", 4)
+                self.assertEqual(len(book.orders), 1)
+                self.assertIs(book.orders["shared-id"], order)
+                self.assertEqual(order.status, Status.ACKED)
+                self.assertEqual(order.seen_events, {"ack": ("ACK", 0)})
+
     def test_nonprinting_unicode_identifiers_fail_closed(self):
         # Zero-width and Unicode line separators must not hide event/client identity.
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
