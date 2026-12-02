@@ -1,5 +1,6 @@
 """Q03 deterministic, synthetic-only validation tests."""
 import unittest
+from collections.abc import Mapping
 from scripts.q03_feed_schema import Quote, Quarantined, parse_quote
 
 
@@ -11,6 +12,36 @@ class QuoteSchemaTests(unittest.TestCase):
         result = parse_quote(BASE)
         self.assertIsInstance(result, Quote)
         self.assertEqual(str(result.bid), "1.0100")
+
+
+    def test_hostile_mapping_is_quarantined_without_propagating(self):
+        class RaisingKeys(Mapping):
+            def __iter__(self):
+                raise RuntimeError("untrusted key iteration")
+            def __len__(self):
+                return 5
+            def __getitem__(self, key):
+                return BASE[key]
+
+        class RaisingLookup(Mapping):
+            def __iter__(self):
+                return iter(BASE)
+            def __len__(self):
+                return len(BASE)
+            def __getitem__(self, key):
+                raise RuntimeError("untrusted lookup")
+
+        class UnhashableKey(Mapping):
+            def __iter__(self):
+                return iter(([1],))
+            def __len__(self):
+                return 1
+            def __getitem__(self, key):
+                return "unused"
+
+        for raw in (RaisingKeys(), RaisingLookup(), UnhashableKey()):
+            with self.subTest(mapping=type(raw).__name__):
+                self.assertEqual(parse_quote(raw), Quarantined("invalid_fields"))
 
     def test_quarantine(self):
         cases = [
