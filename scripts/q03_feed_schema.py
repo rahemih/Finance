@@ -20,6 +20,16 @@ class Quarantined:
 
 
 def parse_quote(raw: object) -> Quote | Quarantined:
+    """Fail closed for malformed Mapping implementations, never emit a quote."""
+    try:
+        return _parse_quote_mapping(raw)
+    except Exception:
+        # External Mapping implementations can raise during iteration or lookup.
+        # Treat these as untrusted observations, not a feed-processing crash.
+        return Quarantined("invalid_fields")
+
+
+def _parse_quote_mapping(raw: object) -> Quote | Quarantined:
     """Reject malformed observations without coercing timestamps or prices."""
     if not isinstance(raw, Mapping):
         return Quarantined("invalid_shape")
