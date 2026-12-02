@@ -352,5 +352,27 @@ class PaperLifecycleTests(unittest.TestCase):
                     self.assertEqual(order.apply("filled", "FILL", fill=3), Status.FILLED)
                     self.assertTrue(order.reconcile(reported_filled=3, reported_status=Status.FILLED))
 
+    def test_cancel_without_fill_is_terminal_and_reconciles(self):
+        # Both paper venues must preserve zero fill after a cancelled ACKed order.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    book = PaperBook()
+                    order = book.create(venue, side, "cancel-unfilled", 5)
+                    order.apply("ack", "ACK")
+                    self.assertEqual(order.apply("cancel", "CANCEL"), Status.CANCELLED)
+                    self.assertEqual(order.filled, 0)
+                    self.assertTrue(order.reconcile(
+                        reported_filled=0, reported_status=Status.CANCELLED
+                    ))
+                    snapshot = (order.status, order.filled, dict(order.seen_events))
+                    for action, fill in (("FILL", 1), ("ACK", 0), ("CANCEL", 0)):
+                        with self.assertRaises(ValueError):
+                            order.apply("late-" + action, action, fill=fill)
+                    self.assertEqual((order.status, order.filled, order.seen_events), snapshot)
+                    self.assertIs(book.create(venue, side, "cancel-unfilled", 5), order)
+                    with self.assertRaisesRegex(ValueError, "unresolved ACK"):
+                        book.retry_lookup(venue, side, "cancel-unfilled", 5)
+
 if __name__ == "__main__":
     unittest.main()
