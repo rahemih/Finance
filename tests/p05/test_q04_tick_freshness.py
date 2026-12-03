@@ -89,6 +89,16 @@ class TickGateTests(unittest.TestCase):
         self.assertEqual(gate.last_seen, baseline)
         self.assertEqual(gate.accept(q(timestamp_ms=1001), 1001), "accepted")
 
+    def test_invalid_clock_never_mutates_accepted_watermark(self):
+        gate = TickFreshnessGate(100)
+        self.assertEqual(gate.accept(q(), 1000), "accepted")
+        baseline = dict(gate.last_seen)
+        for clock in (None, True, 0, -1, 1.5, "1000", 2**63, 2**80):
+            with self.subTest(clock=clock):
+                self.assertEqual(gate.accept(q(timestamp_ms=1001), clock), "invalid_clock")
+                self.assertEqual(gate.last_seen, baseline)
+        self.assertEqual(gate.accept(q(timestamp_ms=1001), 1001), "accepted")
+
     def test_direct_quote_schema_bypass_rejected(self):
         gate = TickFreshnessGate(100)
         invalid = (
