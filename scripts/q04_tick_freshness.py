@@ -15,7 +15,7 @@ class TickFreshnessGate:
             return "invalid_policy"
         if type(now_ms) is not int or now_ms <= 0 or now_ms > 2**63 - 1:
             return "invalid_clock"
-        if not isinstance(quote, Quote):
+        if type(quote) is not Quote:
             return "quarantined"
         if (type(quote.timestamp_ms) is not int or not 0 < quote.timestamp_ms <= 2**63 - 1
                 or type(quote.venue) is not str or not quote.venue
