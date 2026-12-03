@@ -59,5 +59,26 @@ class FeedToFreshnessIntegrationTests(unittest.TestCase):
         self.assertEqual(gate.accept(parse_quote(observation("broker", "EURUSD", 1001)), 1001), "accepted")
 
 
+    def test_conflicting_same_timestamp_cannot_poison_other_venue(self):
+        gate = TickFreshnessGate(max_age_ms=100)
+        broker = observation("broker", "EURUSD", 1000)
+        crypto = observation("paper", "BTCUSDT", 1000)
+        self.assertEqual(gate.accept(parse_quote(broker), 1000), "accepted")
+        self.assertEqual(gate.accept(parse_quote(crypto), 1000), "accepted")
+        baseline = dict(gate.last_seen)
+
+        # A conflicting price at the same timestamp must not replace the
+        # broker watermark or disrupt the independent paper-market stream.
+        conflict = observation("broker", "EURUSD", 1000, bid="1.015", ask="1.025")
+        self.assertEqual(gate.accept(parse_quote(conflict), 1000), "timestamp_conflict")
+        self.assertEqual(gate.last_seen, baseline)
+        self.assertEqual(
+            gate.accept(parse_quote(observation("paper", "BTCUSDT", 1001)), 1001),
+            "accepted",
+        )
+        self.assertEqual(gate.last_seen[("broker", "EURUSD")], baseline[("broker", "EURUSD")])
+        self.assertEqual(gate.accept(parse_quote(broker), 1001), "duplicate")
+
+
 if __name__ == "__main__":
     unittest.main()
