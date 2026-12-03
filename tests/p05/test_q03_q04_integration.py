@@ -42,6 +42,22 @@ class FeedToFreshnessIntegrationTests(unittest.TestCase):
         self.assertEqual(gate.last_seen[("broker", "EURUSD")][0], 1001)
         self.assertEqual(gate.last_seen[("paper", "BTCUSDT")][0], 1000)
 
+    def test_invalid_freshness_inputs_do_not_advance_watermark(self):
+        gate = TickFreshnessGate(max_age_ms=100)
+        self.assertEqual(gate.accept(parse_quote(observation("broker", "EURUSD", 1000)), 1000), "accepted")
+        baseline = dict(gate.last_seen)
+        cases = (
+            (observation("broker", "EURUSD", 1001), True, "invalid_clock"),
+            (observation("broker", "EURUSD", 1001), 1000, "future_tick"),
+            (observation("broker", "EURUSD", 999), 1000, "out_of_order"),
+            (observation("broker", "EURUSD", 1001), 1202, "stale_tick"),
+        )
+        for raw, now, reason in cases:
+            with self.subTest(reason=reason):
+                self.assertEqual(gate.accept(parse_quote(raw), now), reason)
+                self.assertEqual(gate.last_seen, baseline)
+        self.assertEqual(gate.accept(parse_quote(observation("broker", "EURUSD", 1001)), 1001), "accepted")
+
 
 if __name__ == "__main__":
     unittest.main()
