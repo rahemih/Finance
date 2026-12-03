@@ -99,6 +99,18 @@ class TickGateTests(unittest.TestCase):
                 self.assertEqual(gate.last_seen, baseline)
         self.assertEqual(gate.accept(q(timestamp_ms=1001), 1001), "accepted")
 
+    def test_runtime_policy_invalidity_preserves_watermark_and_recovers(self):
+        gate = TickFreshnessGate(100)
+        self.assertEqual(gate.accept(q(), 1000), "accepted")
+        baseline = dict(gate.last_seen)
+        for invalid_age in (None, True, -1, 2**63, "100"):
+            with self.subTest(max_age_ms=invalid_age):
+                gate.max_age_ms = invalid_age
+                self.assertEqual(gate.accept(q(timestamp_ms=1001), 1001), "invalid_policy")
+                self.assertEqual(gate.last_seen, baseline)
+        gate.max_age_ms = 100
+        self.assertEqual(gate.accept(q(timestamp_ms=1001), 1001), "accepted")
+
     def test_quote_subclass_cannot_execute_untrusted_property(self):
         class HostileQuote(Quote):
             @property
