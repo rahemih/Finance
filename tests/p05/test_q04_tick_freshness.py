@@ -99,6 +99,20 @@ class TickGateTests(unittest.TestCase):
                 self.assertEqual(gate.last_seen, baseline)
         self.assertEqual(gate.accept(q(timestamp_ms=1001), 1001), "accepted")
 
+    def test_quote_subclass_cannot_execute_untrusted_property(self):
+        class HostileQuote(Quote):
+            @property
+            def timestamp_ms(self):
+                raise RuntimeError("untrusted quote property accessed")
+
+        gate = TickFreshnessGate(100)
+        self.assertEqual(gate.accept(q(), 1000), "accepted")
+        snapshot = dict(gate.last_seen)
+        forged = object.__new__(HostileQuote)
+        self.assertEqual(gate.accept(forged, 1001), "quarantined")
+        self.assertEqual(gate.last_seen, snapshot)
+        self.assertEqual(gate.accept(q(timestamp_ms=1001), 1001), "accepted")
+
     def test_direct_quote_schema_bypass_rejected(self):
         gate = TickFreshnessGate(100)
         invalid = (
