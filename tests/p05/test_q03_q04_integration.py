@@ -80,5 +80,25 @@ class FeedToFreshnessIntegrationTests(unittest.TestCase):
         self.assertEqual(gate.accept(parse_quote(broker), 1001), "duplicate")
 
 
+    def test_invalid_policy_never_advances_either_stream(self):
+        gate = TickFreshnessGate(max_age_ms=100)
+        broker = parse_quote(observation("broker", "EURUSD", 1000))
+        crypto = parse_quote(observation("paper", "BTCUSDT", 1000))
+        self.assertEqual(gate.accept(broker, 1000), "accepted")
+        baseline = dict(gate.last_seen)
+
+        # A misconfigured freshness policy must fail closed even for otherwise
+        # valid, independent observations and must not mutate prior evidence.
+        for invalid in (True, -1, "100", 2**63):
+            with self.subTest(invalid=invalid):
+                gate.max_age_ms = invalid
+                self.assertEqual(gate.accept(crypto, 1000), "invalid_policy")
+                self.assertEqual(gate.last_seen, baseline)
+
+        gate.max_age_ms = 100
+        self.assertEqual(gate.accept(crypto, 1000), "accepted")
+        self.assertEqual(gate.last_seen[("broker", "EURUSD")], baseline[("broker", "EURUSD")])
+
+
 if __name__ == "__main__":
     unittest.main()
