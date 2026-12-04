@@ -43,6 +43,16 @@ class QuoteSchemaTests(unittest.TestCase):
             with self.subTest(mapping=type(raw).__name__):
                 self.assertEqual(parse_quote(raw), Quarantined("invalid_fields"))
 
+    def test_equal_bid_ask_and_input_immutability(self):
+        raw = {**BASE, "ask": BASE["bid"]}
+        snapshot = raw.copy()
+        first = parse_quote(raw)
+        second = parse_quote(raw)
+        self.assertIsInstance(first, Quote)
+        self.assertEqual(first, second)
+        self.assertEqual(first.bid, first.ask)
+        self.assertEqual(raw, snapshot)
+
     def test_quarantine(self):
         cases = [
             (None, "invalid_shape"),
