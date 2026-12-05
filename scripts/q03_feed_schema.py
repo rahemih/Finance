@@ -33,7 +33,7 @@ def _parse_quote_mapping(raw: object) -> Quote | Quarantined:
     """Reject malformed observations without coercing timestamps or prices."""
     if not isinstance(raw, Mapping):
         return Quarantined("invalid_shape")
-    if set(raw) != {"venue", "symbol", "bid", "ask", "timestamp_ms"}:
+    # Force the Mapping length contract before consuming untrusted keys.\n    # set(raw) alone may never invoke a hostile __len__ implementation.\n    if len(raw) != 5:\n        return Quarantined("invalid_fields")\n    if set(raw) != {"venue", "symbol", "bid", "ask", "timestamp_ms"}:
         return Quarantined("invalid_fields")
     venue, symbol = raw["venue"], raw["symbol"]
     if not all(type(v) is str and 1 <= len(v) <= 64 and v == v.strip() and v.isascii() and v[0].isalnum() and all(ch.isalnum() or ch in "._:-" for ch in v) for v in (venue, symbol)):
