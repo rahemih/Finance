@@ -374,5 +374,22 @@ class PaperLifecycleTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "unresolved ACK"):
                         book.retry_lookup(venue, side, "cancel-unfilled", 5)
 
+    def test_confusable_unicode_ids_fail_closed_for_both_paper_venues(self):
+        # Printable homoglyphs must not alias ASCII client or event IDs.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                book = PaperBook()
+                for bad_id in ("ordеr", "ｏｒｄｅｒ", "orderé"):
+                    with self.assertRaises(ValueError):
+                        book.create(venue, "BUY", bad_id, 3)
+                self.assertEqual(book.orders, {})
+                order = book.create(venue, "BUY", "order", 3)
+                for bad_event in ("аck", "ａｃｋ", "acké"):
+                    with self.assertRaises(ValueError):
+                        order.apply(bad_event, "ACK")
+                self.assertEqual(order.status, Status.PENDING)
+                self.assertEqual(order.seen_events, {})
+                self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
+
 if __name__ == "__main__":
     unittest.main()
