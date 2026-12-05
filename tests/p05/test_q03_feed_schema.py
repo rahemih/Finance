@@ -86,6 +86,20 @@ class QuoteSchemaTests(unittest.TestCase):
         self.assertEqual(parse_quote(raw), quote)
         self.assertEqual(raw, snapshot)
 
+    def test_decimal_context_does_not_change_feed_decisions(self):
+        # Caller precision settings must not round or alter quote acceptance.
+        from decimal import localcontext
+        raw = {**BASE, "bid": "0.000000000000000001",
+               "ask": "999999999999999999.999999999999999999"}
+        with localcontext() as ctx:
+            ctx.prec = 2
+            accepted = parse_quote(raw)
+            crossed = parse_quote({**raw, "bid": raw["ask"], "ask": raw["bid"]})
+        self.assertIsInstance(accepted, Quote)
+        self.assertEqual(format(accepted.bid, "f"), raw["bid"])
+        self.assertEqual(format(accepted.ask, "f"), raw["ask"])
+        self.assertEqual(crossed, Quarantined("crossed_market"))
+
     def test_fail_closed_repeated_invalid_observations_do_not_mutate_input(self):
         # A rejected feed observation must never become valid through parser side effects.
         cases = [
