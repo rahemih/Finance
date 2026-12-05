@@ -391,5 +391,24 @@ class PaperLifecycleTests(unittest.TestCase):
                 self.assertEqual(order.seen_events, {})
                 self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
 
+    def test_interleaved_orders_are_isolated_across_paper_venues(self):
+        # The same event ID on different orders is not a global replay/collision.
+        book = PaperBook()
+        forex = book.create("xchief_mt5_paper", "BUY", "forex-buy", 5)
+        crypto = book.create("toobit_local_paper", "SELL", "crypto-sell", 7)
+        self.assertEqual(forex.apply("ack", "ACK_UNKNOWN"), Status.UNKNOWN_ACK)
+        self.assertEqual(crypto.apply("ack", "ACK"), Status.ACKED)
+        self.assertEqual(crypto.apply("fill", "FILL", fill=3), Status.PARTIAL)
+        self.assertEqual(forex.status, Status.UNKNOWN_ACK)
+        self.assertEqual(forex.filled, 0)
+        self.assertIs(book.retry_lookup("xchief_mt5_paper", "BUY", "forex-buy", 5), forex)
+        self.assertEqual(forex.apply("resolved", "ACK"), Status.ACKED)
+        self.assertEqual(forex.apply("fill", "FILL", fill=5), Status.FILLED)
+        self.assertEqual(crypto.apply("cancel", "CANCEL"), Status.CANCELLED)
+        self.assertEqual((forex.filled, crypto.filled), (5, 3))
+        self.assertTrue(forex.reconcile(reported_filled=5, reported_status=Status.FILLED))
+        self.assertTrue(crypto.reconcile(reported_filled=3, reported_status=Status.CANCELLED))
+        self.assertEqual(len(book.orders), 2)
+
 if __name__ == "__main__":
     unittest.main()
