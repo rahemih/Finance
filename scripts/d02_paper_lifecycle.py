@@ -34,6 +34,7 @@ class PaperOrder:
             raise ValueError("invalid paper order")
         if (type(self.client_id) is not str or not self.client_id.strip()
                 or self.client_id != self.client_id.strip()
+                or not self.client_id.isascii()
                 or any(not char.isprintable() for char in self.client_id)):
             raise ValueError("client_id required")
 
@@ -41,6 +42,7 @@ class PaperOrder:
         """Replay is idempotent; ambiguous ACK never authorizes a second submission."""
         if (type(event_id) is not str or not event_id.strip()
                 or event_id != event_id.strip()
+                or not event_id.isascii()
                 or any(not char.isprintable() for char in event_id)):
             raise ValueError("event_id required")
         if type(action) is not str:
