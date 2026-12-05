@@ -81,8 +81,8 @@ class QuoteSchemaTests(unittest.TestCase):
         snapshot = raw.copy()
         quote = parse_quote(raw)
         self.assertIsInstance(quote, Quote)
-        self.assertEqual(str(quote.bid), raw["bid"])
-        self.assertEqual(str(quote.ask), raw["ask"])
+        self.assertEqual(format(quote.bid, "f"), raw["bid"])
+        self.assertEqual(format(quote.ask, "f"), raw["ask"])
         self.assertEqual(parse_quote(raw), quote)
         self.assertEqual(raw, snapshot)
 
