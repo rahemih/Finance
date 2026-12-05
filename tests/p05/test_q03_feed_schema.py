@@ -53,6 +53,27 @@ class QuoteSchemaTests(unittest.TestCase):
         self.assertEqual(first.bid, first.ask)
         self.assertEqual(raw, snapshot)
 
+    def test_rejects_deceptive_unicode_and_type_subclasses(self):
+        class TextSubclass(str):
+            pass
+
+        class IntSubclass(int):
+            pass
+
+        cases = [
+            ({**BASE, "venue": "synthetіc"}, "invalid_identity"),
+            ({**BASE, "symbol": "ＥＵＲＵＳＤ"}, "invalid_identity"),
+            ({**BASE, "venue": TextSubclass("synthetic")}, "invalid_identity"),
+            ({**BASE, "symbol": TextSubclass("EURUSD")}, "invalid_identity"),
+            ({**BASE, "timestamp_ms": IntSubclass(123456789)}, "invalid_timestamp"),
+            ({**BASE, "bid": TextSubclass("1.0100")}, "invalid_price"),
+            ({**BASE, "ask": "１.０１０２"}, "invalid_price"),
+        ]
+        for raw, reason in cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(parse_quote(raw), Quarantined(reason))
+
+
     def test_quarantine(self):
         cases = [
             (None, "invalid_shape"),
