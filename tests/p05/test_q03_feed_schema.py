@@ -86,6 +86,21 @@ class QuoteSchemaTests(unittest.TestCase):
         self.assertEqual(parse_quote(raw), quote)
         self.assertEqual(raw, snapshot)
 
+    def test_fail_closed_repeated_invalid_observations_do_not_mutate_input(self):
+        # A rejected feed observation must never become valid through parser side effects.
+        cases = [
+            ({**BASE, "bid": "1.0103"}, "crossed_market"),
+            ({**BASE, "timestamp_ms": 0}, "invalid_timestamp"),
+            ({**BASE, "symbol": "EUR/USD"}, "invalid_identity"),
+            ({**BASE, "ask": "NaN"}, "invalid_price"),
+        ]
+        for raw, reason in cases:
+            with self.subTest(reason=reason):
+                original = raw.copy()
+                for _ in range(3):
+                    self.assertEqual(parse_quote(raw), Quarantined(reason))
+                    self.assertEqual(raw, original)
+
     def test_quarantine(self):
         cases = [
             (None, "invalid_shape"),
