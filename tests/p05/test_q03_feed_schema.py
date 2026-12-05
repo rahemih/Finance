@@ -31,6 +31,14 @@ class QuoteSchemaTests(unittest.TestCase):
             def __getitem__(self, key):
                 raise RuntimeError("untrusted lookup")
 
+        class RaisingLength(Mapping):
+            def __iter__(self):
+                return iter(BASE)
+            def __len__(self):
+                raise RuntimeError("untrusted mapping length")
+            def __getitem__(self, key):
+                return BASE[key]
+
         class UnhashableKey(Mapping):
             def __iter__(self):
                 return iter(([1],))
@@ -39,7 +47,7 @@ class QuoteSchemaTests(unittest.TestCase):
             def __getitem__(self, key):
                 return "unused"
 
-        for raw in (RaisingKeys(), RaisingLookup(), UnhashableKey()):
+        for raw in (RaisingKeys(), RaisingLookup(), RaisingLength(), UnhashableKey()):
             with self.subTest(mapping=type(raw).__name__):
                 self.assertEqual(parse_quote(raw), Quarantined("invalid_fields"))
 
