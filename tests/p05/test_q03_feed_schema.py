@@ -74,6 +74,18 @@ class QuoteSchemaTests(unittest.TestCase):
                 self.assertEqual(parse_quote(raw), Quarantined(reason))
 
 
+    def test_decimal_precision_and_boundary_roundtrip(self):
+        # Feed prices must not be rounded through binary floats or locale parsing.
+        raw = {**BASE, "bid": "0.000000000000000001",
+               "ask": "999999999999999999.999999999999999999"}
+        snapshot = raw.copy()
+        quote = parse_quote(raw)
+        self.assertIsInstance(quote, Quote)
+        self.assertEqual(str(quote.bid), raw["bid"])
+        self.assertEqual(str(quote.ask), raw["ask"])
+        self.assertEqual(parse_quote(raw), quote)
+        self.assertEqual(raw, snapshot)
+
     def test_quarantine(self):
         cases = [
             (None, "invalid_shape"),
