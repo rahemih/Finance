@@ -82,6 +82,23 @@ class PaperLifecycleTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         order.apply("cancel-after-fill", "CANCEL")
 
+    def test_delayed_unknown_ack_replay_does_not_regress_resolved_order(self):
+        # A duplicate timeout delivered after a valid ACK is only an event replay.
+        # It must never roll back an ACKed or partially filled paper order.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    order = PaperBook().create(venue, side, "late-timeout", 5)
+                    self.assertEqual(order.apply("timeout", "ACK_UNKNOWN"), Status.UNKNOWN_ACK)
+                    self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
+                    self.assertEqual(order.apply("partial", "FILL", fill=2), Status.PARTIAL)
+                    snapshot = (order.filled, dict(order.seen_events))
+                    self.assertEqual(order.apply("timeout", "ACK_UNKNOWN"), Status.PARTIAL)
+                    self.assertEqual((order.filled, order.seen_events), snapshot)
+                    self.assertTrue(order.reconcile(
+                        reported_filled=2, reported_status=Status.PARTIAL
+                    ))
+
     def test_unknown_ack_retry_is_local_lookup_only(self):
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
             for side in ("BUY", "SELL"):
