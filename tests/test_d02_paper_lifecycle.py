@@ -391,6 +391,24 @@ class PaperLifecycleTests(unittest.TestCase):
                 self.assertEqual(order.seen_events, {})
                 self.assertEqual(order.apply("ack", "ACK"), Status.ACKED)
 
+    def test_delayed_ack_preserves_partial_fill_on_both_paper_venues(self):
+        # Align the offline ACK contract with cumulative-fill evidence in #549.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    order = PaperBook().create(venue, side, "late-ack", 5)
+                    order.apply("ack-initial", "ACK")
+                    order.apply("partial", "FILL", fill=2)
+                    self.assertEqual(order.apply("ack-delayed", "ACK"), Status.PARTIAL)
+                    self.assertEqual(order.filled, 2)
+                    self.assertEqual(order.apply("ack-delayed", "ACK"), Status.PARTIAL)
+                    self.assertTrue(order.reconcile(
+                        reported_filled=2, reported_status=Status.PARTIAL
+                    ))
+                    self.assertEqual(order.apply("complete", "FILL", fill=3), Status.FILLED)
+                    with self.assertRaises(ValueError):
+                        order.apply("ack-after-terminal", "ACK")
+
     def test_interleaved_orders_are_isolated_across_paper_venues(self):
         # The same event ID on different orders is not a global replay/collision.
         book = PaperBook()
