@@ -450,5 +450,25 @@ class PaperLifecycleTests(unittest.TestCase):
         self.assertTrue(crypto.reconcile(reported_filled=3, reported_status=Status.CANCELLED))
         self.assertEqual(len(book.orders), 2)
 
+    def test_overfill_rejection_preserves_partial_state_for_all_paper_sides(self):
+        # A rejected overfill must never change cumulative fill or event replay history.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    order = PaperBook().create(venue, side, "overfill-guard", 5)
+                    order.apply("ack", "ACK")
+                    order.apply("partial", "FILL", fill=3)
+                    before = (order.status, order.filled, dict(order.seen_events))
+                    for invalid in (0, -1, 3, 6, True, 2.0):
+                        with self.assertRaises(ValueError):
+                            order.apply("bad-overfill", "FILL", fill=invalid)
+                        self.assertEqual(
+                            (order.status, order.filled, order.seen_events), before
+                        )
+                    self.assertEqual(order.apply("remaining", "FILL", fill=2), Status.FILLED)
+                    self.assertTrue(order.reconcile(
+                        reported_filled=5, reported_status=Status.FILLED
+                    ))
+
 if __name__ == "__main__":
     unittest.main()
