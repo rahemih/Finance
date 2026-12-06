@@ -409,6 +409,28 @@ class PaperLifecycleTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         order.apply("ack-after-terminal", "ACK")
 
+    def test_late_ack_event_collision_preserves_partial_fill(self):
+        # A late ACK can be idempotent, but its event ID cannot be reused
+        # for a different action or quantity after partial execution.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    order = PaperBook().create(venue, side, "late-ack-collision", 5)
+                    order.apply("ack-1", "ACK")
+                    order.apply("fill-1", "FILL", fill=2)
+                    self.assertEqual(order.apply("ack-2", "ACK"), Status.PARTIAL)
+                    snapshot = (order.status, order.filled, dict(order.seen_events))
+                    for action, fill in (("FILL", 1), ("CANCEL", 0), ("ACK_UNKNOWN", 0)):
+                        with self.assertRaisesRegex(ValueError, "payload collision"):
+                            order.apply("ack-2", action, fill=fill)
+                        self.assertEqual(
+                            (order.status, order.filled, order.seen_events), snapshot
+                        )
+                    self.assertEqual(order.apply("ack-2", "ACK"), Status.PARTIAL)
+                    self.assertTrue(order.reconcile(
+                        reported_filled=2, reported_status=Status.PARTIAL
+                    ))
+
     def test_interleaved_orders_are_isolated_across_paper_venues(self):
         # The same event ID on different orders is not a global replay/collision.
         book = PaperBook()
