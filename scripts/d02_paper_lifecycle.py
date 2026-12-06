@@ -60,8 +60,10 @@ class PaperOrder:
             return self.status
         if action == "ACK_UNKNOWN" and self.status == Status.PENDING:
             self.status = Status.UNKNOWN_ACK
-        elif action == "ACK" and self.status in (Status.PENDING, Status.UNKNOWN_ACK):
-            self.status = Status.ACKED
+        elif action == "ACK" and self.status in (Status.PENDING, Status.UNKNOWN_ACK, Status.PARTIAL):
+            # Delayed ACK must preserve cumulative partial fill evidence.
+            if self.status is not Status.PARTIAL:
+                self.status = Status.ACKED
         elif action == "FILL" and self.status in (Status.ACKED, Status.PARTIAL):
             if type(fill) is not int or not 0 < fill <= self.quantity - self.filled:
                 raise ValueError("invalid synthetic fill")
