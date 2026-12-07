@@ -199,6 +199,21 @@ class PaperLifecycleTests(unittest.TestCase):
                 self.assertEqual(order.status, Status.ACKED)
                 self.assertEqual(order.seen_events, {"ack": ("ACK", 0)})
 
+    def test_new_event_rejects_spoofed_action_without_mutation(self):
+        class Spoof(str):
+            pass
+
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    order = PaperBook().create(venue, side, "plain-action", 3)
+                    with self.assertRaisesRegex(ValueError, "plain string"):
+                        order.apply("forged-ack", Spoof("ACK"))
+                    self.assertEqual(order.status, Status.PENDING)
+                    self.assertEqual(order.filled, 0)
+                    self.assertEqual(order.seen_events, {})
+                    self.assertEqual(order.apply("real-ack", "ACK"), Status.ACKED)
+
     def test_partial_fill_cancel_and_reconcile(self):
         order = PaperBook().create("toobit_local_paper", "SELL", "cancel-1", 5)
         order.apply("ack", "ACK")
