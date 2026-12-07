@@ -82,6 +82,28 @@ class PaperLifecycleTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         order.apply("cancel-after-fill", "CANCEL")
 
+    def test_idempotent_create_after_terminal_state_never_restarts_order(self):
+        # Repeated client IDs must not create a fresh executable-looking intent.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                for terminal in (Status.FILLED, Status.CANCELLED):
+                    with self.subTest(venue=venue, side=side, terminal=terminal):
+                        book = PaperBook()
+                        order = book.create(venue, side, "terminal-id", 5)
+                        order.apply("ack", "ACK")
+                        order.apply("partial", "FILL", fill=2)
+                        if terminal is Status.FILLED:
+                            order.apply("final-fill", "FILL", fill=3)
+                        else:
+                            order.apply("cancel", "CANCEL")
+                        snapshot = (order.status, order.filled, dict(order.seen_events))
+                        self.assertIs(book.create(venue, side, "terminal-id", 5), order)
+                        self.assertEqual((order.status, order.filled, order.seen_events), snapshot)
+                        self.assertEqual(len(book.orders), 1)
+                        with self.assertRaisesRegex(ValueError, "client_id collision"):
+                            book.create(venue, side, "terminal-id", 6)
+                        self.assertEqual((order.status, order.filled, order.seen_events), snapshot)
+
     def test_delayed_unknown_ack_replay_does_not_regress_resolved_order(self):
         # A duplicate timeout delivered after a valid ACK is only an event replay.
         # It must never roll back an ACKed or partially filled paper order.
