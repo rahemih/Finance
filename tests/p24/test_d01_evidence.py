@@ -53,7 +53,7 @@ class D01EvidenceTests(unittest.TestCase):
 
     def test_mt5_quote_timestamp_freshness_fail_closed(self):
         for stamp in (None, "", "2026-11-30T07:54:59Z",
-                      "2026-11-30T08:00:01Z", "2026-11-30T11:29:30+03:30"):
+                      "2026-11-30T08:00:01Z", "2026-11-30T07:59:30"):
             with self.subTest(stamp=stamp):
                 record = sample()
                 record["xchief_mt5_demo"]["quote_received_at_utc"] = stamp
