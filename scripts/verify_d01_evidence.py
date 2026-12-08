@@ -12,39 +12,42 @@ REQUIRED = ("observed_at_utc", "market_data_read_only", "timestamp_origin_verifi
             "credential_scope_verified", "evidence_reference")
 
 
-def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24)):
+def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
     """Reject stale/future observations; caller may inject a deterministic UTC clock."""
     now = now_utc if now_utc is not None else dt.datetime.now(dt.timezone.utc)
     if now.tzinfo is None or now.utcoffset() != dt.timedelta(0):
         raise ValueError("now_utc must be timezone-aware UTC")
+    if venue is not None and venue not in VENUES:
+        raise ValueError("unknown venue")
     errors = []
     if not isinstance(record, dict):
         return ["root must be an object"]
-    for venue in VENUES:
-        item = record.get(venue)
+    for current_venue in ((venue,) if venue is not None else VENUES):
+        item = record.get(current_venue)
+        venue_name = current_venue
         if not isinstance(item, dict):
-            errors.append(f"{venue}: missing observation")
+            errors.append(f"{venue_name}: missing observation")
             continue
         for key in REQUIRED:
             if key not in item:
-                errors.append(f"{venue}: missing {key}")
+                errors.append(f"{venue_name}: missing {key}")
         for key in ("market_data_read_only", "timestamp_origin_verified",
                     "credential_scope_verified"):
             if item.get(key) is not True:
-                errors.append(f"{venue}: {key} not independently evidenced")
-        if venue == "xchief_mt5_demo":
+                errors.append(f"{venue_name}: {key} not independently evidenced")
+        if current_venue == "xchief_mt5_demo":
             # Account mode must come from the owner-local MT5 read-only observation.
             # A server name or generic demo label is not sufficient evidence.
             if item.get("account_trade_mode") != "ACCOUNT_TRADE_MODE_DEMO":
-                errors.append(f"{venue}: verified MT5 DEMO account mode missing or mismatched")
+                errors.append(f"{venue_name}: verified MT5 DEMO account mode missing or mismatched")
         if venue == "xchief_mt5_demo":
             # These claims must originate from the owner-local read-only terminal
             # preflight. This gate does not itself connect to MT5.
             for field in ("terminal_connected", "server_allowlist_verified"):
                 if item.get(field) is not True:
-                    errors.append(f"{venue}: {field} not evidenced")
+                    errors.append(f"{venue_name}: {field} not evidenced")
             if item.get("quote_symbol") != "EURUSD":
-                errors.append(f"{venue}: EURUSD quote identity not evidenced")
+                errors.append(f"{venue_name}: EURUSD quote identity not evidenced")
             tick = item.get("quote_received_at_utc")
             try:
                 tick_time = dt.datetime.fromisoformat(tick.replace("Z", "+00:00"))
@@ -52,9 +55,9 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24)):
                     raise ValueError("not UTC")
                 tick_age = now - tick_time
                 if tick_age < dt.timedelta(0) or tick_age > dt.timedelta(minutes=5):
-                    errors.append(f"{venue}: EURUSD quote stale or future")
+                    errors.append(f"{venue_name}: EURUSD quote stale or future")
             except (AttributeError, TypeError, ValueError):
-                errors.append(f"{venue}: invalid EURUSD quote UTC timestamp")
+                errors.append(f"{venue_name}: invalid EURUSD quote UTC timestamp")
         stamp = item.get("observed_at_utc")
         try:
             parsed = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
@@ -62,14 +65,14 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24)):
                 raise ValueError("not UTC")
             age = now - parsed
             if age < dt.timedelta(0) or age > max_age:
-                errors.append(f"{venue}: stale or future observation")
+                errors.append(f"{venue_name}: stale or future observation")
         except (AttributeError, TypeError, ValueError):
-            errors.append(f"{venue}: invalid UTC observation timestamp")
+            errors.append(f"{venue_name}: invalid UTC observation timestamp")
         ref = item.get("evidence_reference")
         if not isinstance(ref, str) or not ref.strip():
-            errors.append(f"{venue}: missing sanitized evidence reference")
-    sandbox = record.get("toobit_sandbox")
-    if (not isinstance(sandbox, dict) or sandbox.get("account_access_verified") is not True
+            errors.append(f"{venue_name}: missing sanitized evidence reference")
+    sandbox = record.get("toobit_sandbox") if venue in (None, "toobit") else None
+    if venue in (None, "toobit") and (not isinstance(sandbox, dict) or sandbox.get("account_access_verified") is not True
             or not isinstance(sandbox.get("official_evidence_reference"), str)
             or not sandbox["official_evidence_reference"].strip()):
         errors.append("Toobit external sandbox unverified: use local paper only")
