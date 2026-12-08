@@ -82,6 +82,23 @@ class PaperLifecycleTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         order.apply("cancel-after-fill", "CANCEL")
 
+    def test_overfill_after_partial_is_rejected_without_state_mutation(self):
+        # A bad incremental fill must not corrupt cumulative reconciliation.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            for side in ("BUY", "SELL"):
+                with self.subTest(venue=venue, side=side):
+                    order = PaperBook().create(venue, side, "overfill", 5)
+                    order.apply("ack", "ACK")
+                    order.apply("partial", "FILL", fill=3)
+                    snapshot = (order.status, order.filled, dict(order.seen_events))
+                    with self.assertRaisesRegex(ValueError, "invalid synthetic fill"):
+                        order.apply("overfill", "FILL", fill=3)
+                    self.assertEqual((order.status, order.filled, order.seen_events), snapshot)
+                    self.assertTrue(order.reconcile(
+                        reported_filled=3, reported_status=Status.PARTIAL
+                    ))
+                    self.assertEqual(order.apply("final", "FILL", fill=2), Status.FILLED)
+
     def test_idempotent_create_after_terminal_state_never_restarts_order(self):
         # Repeated client IDs must not create a fresh executable-looking intent.
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
