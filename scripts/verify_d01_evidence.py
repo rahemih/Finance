@@ -41,6 +41,7 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
             # A server name or generic demo label is not sufficient evidence.
             if item.get("account_trade_mode") != "ACCOUNT_TRADE_MODE_DEMO":
                 errors.append(f"{venue_name}: verified MT5 DEMO account mode missing or mismatched")
+        tick_time = None
         if current_venue == "xchief_mt5_demo":
             # These claims must originate from the owner-local read-only terminal
             # preflight. This gate does not itself connect to MT5.
@@ -64,7 +65,7 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
             parsed = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
             if parsed.tzinfo is None or parsed.utcoffset() != dt.timedelta(0):
                 raise ValueError("not UTC")
-            if current_venue == "xchief_mt5_demo" and "tick_time" in locals() and tick_time > parsed:
+            if current_venue == "xchief_mt5_demo" and tick_time is not None and tick_time > parsed:
                 errors.append(f"{venue_name}: quote received after observation")
             age = now - parsed
             if age < dt.timedelta(0) or age > max_age:
