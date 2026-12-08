@@ -32,6 +32,11 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24)):
                     "credential_scope_verified"):
             if item.get(key) is not True:
                 errors.append(f"{venue}: {key} not independently evidenced")
+        if venue == "xchief_mt5_demo":
+            # Account mode must come from the owner-local MT5 read-only observation.
+            # A server name or generic demo label is not sufficient evidence.
+            if item.get("account_trade_mode") != "ACCOUNT_TRADE_MODE_DEMO":
+                errors.append(f"{venue}: verified MT5 DEMO account mode missing or mismatched")
         stamp = item.get("observed_at_utc")
         try:
             parsed = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
