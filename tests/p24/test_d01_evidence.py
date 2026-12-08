@@ -2,7 +2,7 @@
 import unittest
 import json
 import datetime as dt
-from scripts.verify_d01_evidence import verify, reject_duplicate_keys
+from scripts.verify_d01_evidence import verify, reject_duplicate_keys, reject_nonstandard_constant
 
 
 def sample():
@@ -173,6 +173,14 @@ class D01EvidenceTests(unittest.TestCase):
             with self.subTest(payload=payload):
                 with self.assertRaisesRegex(ValueError, "duplicate JSON evidence key"):
                     json.loads(payload, object_pairs_hook=reject_duplicate_keys)
+
+    def test_nonstandard_json_numbers_fail_closed(self):
+        for value in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(value=value):
+                payload = '{"xchief_mt5_demo": {"quote_bid": ' + value + '}}'
+                with self.assertRaisesRegex(ValueError, "nonstandard JSON evidence number"):
+                    json.loads(payload, object_pairs_hook=reject_duplicate_keys,
+                               parse_constant=reject_nonstandard_constant)
 
     def test_distinct_json_keys_still_parse(self):
         self.assertEqual(json.loads('{"a": 1, "b": {"c": true}}',
