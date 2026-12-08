@@ -13,7 +13,7 @@ def sample():
         "evidence_reference": "redacted-local-observation-001",
     }
     return {
-        "xchief_mt5_demo": dict(item),
+        "xchief_mt5_demo": {**item, "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO"},
         "toobit": dict(item),
         "toobit_sandbox": {
             "account_access_verified": True,
@@ -28,6 +28,16 @@ FIXED_NOW = dt.datetime(2026, 11, 30, 8, 0, tzinfo=dt.timezone.utc)
 class D01EvidenceTests(unittest.TestCase):
     def test_complete_synthetic_fixture_is_review_only(self):
         self.assertEqual(verify(sample(), now_utc=FIXED_NOW), [])
+
+    def test_xchief_requires_observed_demo_mode(self):
+        for mode in (None, "", "ACCOUNT_TRADE_MODE_REAL", "ACCOUNT_TRADE_MODE_CONTEST", 0, "demo"):
+            with self.subTest(mode=mode):
+                record = sample()
+                if mode is None:
+                    record["xchief_mt5_demo"].pop("account_trade_mode")
+                else:
+                    record["xchief_mt5_demo"]["account_trade_mode"] = mode
+                self.assertTrue(any("DEMO account mode" in e for e in verify(record, now_utc=FIXED_NOW)))
 
     def test_missing_sandbox_blocks_external_demo(self):
         record = sample()
