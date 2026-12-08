@@ -64,6 +64,8 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
             parsed = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
             if parsed.tzinfo is None or parsed.utcoffset() != dt.timedelta(0):
                 raise ValueError("not UTC")
+            if current_venue == "xchief_mt5_demo" and "tick_time" in locals() and tick_time > parsed:
+                errors.append(f"{venue_name}: quote received after observation")
             age = now - parsed
             if age < dt.timedelta(0) or age > max_age:
                 errors.append(f"{venue_name}: stale or future observation")
