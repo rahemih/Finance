@@ -37,6 +37,24 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24)):
             # A server name or generic demo label is not sufficient evidence.
             if item.get("account_trade_mode") != "ACCOUNT_TRADE_MODE_DEMO":
                 errors.append(f"{venue}: verified MT5 DEMO account mode missing or mismatched")
+        if venue == "xchief_mt5_demo":
+            # These claims must originate from the owner-local read-only terminal
+            # preflight. This gate does not itself connect to MT5.
+            for field in ("terminal_connected", "server_allowlist_verified"):
+                if item.get(field) is not True:
+                    errors.append(f"{venue}: {field} not evidenced")
+            if item.get("quote_symbol") != "EURUSD":
+                errors.append(f"{venue}: EURUSD quote identity not evidenced")
+            tick = item.get("quote_received_at_utc")
+            try:
+                tick_time = dt.datetime.fromisoformat(tick.replace("Z", "+00:00"))
+                if tick_time.tzinfo is None or tick_time.utcoffset() != dt.timedelta(0):
+                    raise ValueError("not UTC")
+                tick_age = now - tick_time
+                if tick_age < dt.timedelta(0) or tick_age > dt.timedelta(minutes=5):
+                    errors.append(f"{venue}: EURUSD quote stale or future")
+            except (AttributeError, TypeError, ValueError):
+                errors.append(f"{venue}: invalid EURUSD quote UTC timestamp")
         stamp = item.get("observed_at_utc")
         try:
             parsed = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
