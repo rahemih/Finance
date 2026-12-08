@@ -40,7 +40,7 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
             # A server name or generic demo label is not sufficient evidence.
             if item.get("account_trade_mode") != "ACCOUNT_TRADE_MODE_DEMO":
                 errors.append(f"{venue_name}: verified MT5 DEMO account mode missing or mismatched")
-        if venue == "xchief_mt5_demo":
+        if current_venue == "xchief_mt5_demo":
             # These claims must originate from the owner-local read-only terminal
             # preflight. This gate does not itself connect to MT5.
             for field in ("terminal_connected", "server_allowlist_verified"):
