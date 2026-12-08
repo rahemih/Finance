@@ -82,6 +82,29 @@ class PaperLifecycleTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         order.apply("cancel-after-fill", "CANCEL")
 
+    def test_event_ids_are_scoped_per_order_without_cross_order_replay(self):
+        # A venue may reuse execution IDs across distinct paper orders.
+        # Neither replay nor reconciliation may leak across client IDs.
+        for venue in ("xchief_mt5_paper", "toobit_local_paper"):
+            with self.subTest(venue=venue):
+                book = PaperBook()
+                buy = book.create(venue, "BUY", "buy-client", 5)
+                sell = book.create(venue, "SELL", "sell-client", 7)
+                self.assertEqual(buy.apply("ack", "ACK"), Status.ACKED)
+                self.assertEqual(sell.apply("ack", "ACK"), Status.ACKED)
+                self.assertEqual(buy.apply("execution-1", "FILL", fill=2), Status.PARTIAL)
+                self.assertEqual(sell.apply("execution-1", "FILL", fill=3), Status.PARTIAL)
+                self.assertEqual(buy.apply("execution-1", "FILL", fill=2), Status.PARTIAL)
+                self.assertEqual(sell.apply("execution-1", "FILL", fill=3), Status.PARTIAL)
+                with self.assertRaisesRegex(ValueError, "payload collision"):
+                    buy.apply("execution-1", "FILL", fill=3)
+                self.assertEqual((buy.filled, sell.filled), (2, 3))
+                self.assertEqual(len(buy.seen_events), 2)
+                self.assertEqual(len(sell.seen_events), 2)
+                self.assertTrue(buy.reconcile(reported_filled=2, reported_status=Status.PARTIAL))
+                self.assertTrue(sell.reconcile(reported_filled=3, reported_status=Status.PARTIAL))
+                self.assertEqual(len(book.orders), 2)
+
     def test_overfill_after_partial_is_rejected_without_state_mutation(self):
         # A bad incremental fill must not corrupt cumulative reconciliation.
         for venue in ("xchief_mt5_paper", "toobit_local_paper"):
