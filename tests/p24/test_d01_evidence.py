@@ -1,7 +1,8 @@
 """Synthetic tests only: no network, credentials, or orders."""
 import unittest
+import json
 import datetime as dt
-from scripts.verify_d01_evidence import verify
+from scripts.verify_d01_evidence import verify, reject_duplicate_keys
 
 
 def sample():
@@ -150,6 +151,21 @@ class D01EvidenceTests(unittest.TestCase):
                         record = sample()
                         record[venue][field] = value
                         self.assertTrue(any(field in e for e in verify(record, now_utc=FIXED_NOW)))
+
+    def test_duplicate_json_keys_rejected_at_all_nesting_levels(self):
+        for payload in (
+            '{"xchief_mt5_demo": {}, "xchief_mt5_demo": {}}',
+            '{"xchief_mt5_demo": {"account_trade_mode": "ACCOUNT_TRADE_MODE_REAL", "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO"}}',
+            '{"toobit_sandbox": {"account_access_verified": false, "account_access_verified": true}}',
+        ):
+            with self.subTest(payload=payload):
+                with self.assertRaisesRegex(ValueError, "duplicate JSON evidence key"):
+                    json.loads(payload, object_pairs_hook=reject_duplicate_keys)
+
+    def test_distinct_json_keys_still_parse(self):
+        self.assertEqual(json.loads('{"a": 1, "b": {"c": true}}',
+                                    object_pairs_hook=reject_duplicate_keys),
+                         {"a": 1, "b": {"c": True}})
 
     def test_malformed_root_fails_closed(self):
         for value in (None, [], "invalid", 0):
