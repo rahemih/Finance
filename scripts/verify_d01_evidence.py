@@ -1,8 +1,9 @@
 """D01 offline evidence gate: inspect sanitized owner observations, never connect to venues.
 
-Usage: python scripts/verify_d01_evidence.py evidence.json
+Usage: python scripts/verify_d01_evidence.py evidence.json [--venue xchief_mt5_demo|toobit]
 Exit 0 means evidence is complete for *review*, not trading authorization.
 """
+import argparse
 import datetime as dt
 import json
 import sys
@@ -79,10 +80,15 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
     return errors
 
 
-def main(path):
-    with open(path, encoding="utf-8") as stream:
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Offline D01 evidence review; never order authorization")
+    parser.add_argument("path", help="local sanitized JSON evidence file")
+    parser.add_argument("--venue", choices=VENUES, default=None,
+                        help="review a venue independently; default requires both")
+    args = parser.parse_args(argv)
+    with open(args.path, encoding="utf-8") as stream:
         record = json.load(stream)
-    errors = verify(record)
+    errors = verify(record, venue=args.venue)
     for error in errors:
         print("BLOCKED:", error)
     if errors:
@@ -92,4 +98,4 @@ def main(path):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1]) if len(sys.argv) == 2 else 2)
+    sys.exit(main())
