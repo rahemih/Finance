@@ -102,6 +102,11 @@ def reject_duplicate_keys(pairs):
     return result
 
 
+def reject_nonstandard_constant(value):
+    """JSON NaN/Infinity are nonstandard and cannot be trusted as evidence."""
+    raise ValueError("nonstandard JSON evidence number")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Offline D01 evidence review; never order authorization")
     parser.add_argument("path", help="local sanitized JSON evidence file")
@@ -110,7 +115,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     with open(args.path, encoding="utf-8") as stream:
         try:
-            record = json.load(stream, object_pairs_hook=reject_duplicate_keys)
+            record = json.load(stream, object_pairs_hook=reject_duplicate_keys,
+                               parse_constant=reject_nonstandard_constant)
         except (ValueError, json.JSONDecodeError):
             print("BLOCKED: malformed or ambiguous JSON evidence")
             return 1
