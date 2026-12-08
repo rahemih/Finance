@@ -6,6 +6,7 @@ Exit 0 means evidence is complete for *review*, not trading authorization.
 import argparse
 import datetime as dt
 import json
+import math
 import sys
 
 VENUES = ("xchief_mt5_demo", "toobit")
@@ -50,6 +51,13 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
                     errors.append(f"{venue_name}: {field} not evidenced")
             if item.get("quote_symbol") != "EURUSD":
                 errors.append(f"{venue_name}: EURUSD quote identity not evidenced")
+            # A timestamp without an actual finite, positive bid/ask is not a quote.
+            # Reject booleans and numeric strings; never infer or synthesize prices.
+            bid, ask = item.get("quote_bid"), item.get("quote_ask")
+            if (type(bid) not in (int, float) or type(ask) not in (int, float)
+                    or not math.isfinite(bid) or not math.isfinite(ask)
+                    or bid <= 0 or ask <= 0 or bid > ask):
+                errors.append(f"{venue_name}: invalid EURUSD bid/ask quote")
             tick = item.get("quote_received_at_utc")
             try:
                 tick_time = dt.datetime.fromisoformat(tick.replace("Z", "+00:00"))
