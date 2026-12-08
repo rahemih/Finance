@@ -91,6 +91,16 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
     return errors
 
 
+def reject_duplicate_keys(pairs):
+    """Fail closed: duplicate JSON keys could overwrite account mode or read-only flags."""
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON evidence key")
+        result[key] = value
+    return result
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Offline D01 evidence review; never order authorization")
     parser.add_argument("path", help="local sanitized JSON evidence file")
@@ -98,7 +108,11 @@ def main(argv=None):
                         help="review a venue independently; default requires both")
     args = parser.parse_args(argv)
     with open(args.path, encoding="utf-8") as stream:
-        record = json.load(stream)
+        try:
+            record = json.load(stream, object_pairs_hook=reject_duplicate_keys)
+        except (ValueError, json.JSONDecodeError):
+            print("BLOCKED: malformed or ambiguous JSON evidence")
+            return 1
     errors = verify(record, venue=args.venue)
     for error in errors:
         print("BLOCKED:", error)
