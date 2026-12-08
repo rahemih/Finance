@@ -6,7 +6,7 @@ from scripts.verify_d01_evidence import verify
 
 def sample():
     item = {
-        "observed_at_utc": "2026-11-30T03:00:00Z",
+        "observed_at_utc": "2026-11-30T08:00:00Z",
         "market_data_read_only": True,
         "timestamp_origin_verified": True,
         "credential_scope_verified": True,
@@ -50,6 +50,12 @@ class D01EvidenceTests(unittest.TestCase):
                                     for e in verify(record, now_utc=FIXED_NOW)))
                 record["xchief_mt5_demo"].pop(field)
                 self.assertTrue(verify(record, now_utc=FIXED_NOW))
+
+    def test_quote_cannot_postdate_owner_observation(self):
+        record = sample()
+        record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-30T07:59:00Z"
+        self.assertTrue(any("quote received after observation" in e
+                            for e in verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo")))
 
     def test_mt5_quote_timestamp_freshness_fail_closed(self):
         for stamp in (None, "", "2026-11-30T07:54:59Z",
@@ -116,9 +122,9 @@ class D01EvidenceTests(unittest.TestCase):
 
     def test_age_boundary_exactly_24_hours_is_reviewable_but_older_is_blocked(self):
         record = sample()
-        record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-29T08:00:00Z"
+        record["toobit"]["observed_at_utc"] = "2026-11-29T08:00:00Z"
         self.assertEqual(verify(record, now_utc=FIXED_NOW), [])
-        record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-29T07:59:59Z"
+        record["toobit"]["observed_at_utc"] = "2026-11-29T07:59:59Z"
         self.assertTrue(any("stale or future" in e for e in verify(record, now_utc=FIXED_NOW)))
 
     def test_both_venues_require_explicit_true_for_each_read_only_claim(self):
