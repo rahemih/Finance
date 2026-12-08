@@ -63,6 +63,24 @@ class D01EvidenceTests(unittest.TestCase):
         record["xchief_mt5_demo"]["quote_received_at_utc"] = "2026-11-30T07:55:00Z"
         self.assertEqual(verify(record, now_utc=FIXED_NOW), [])
 
+    def test_venue_scoped_review_does_not_inherit_other_venue_blocker(self):
+        record = sample()
+        record.pop("toobit")
+        record.pop("toobit_sandbox")
+        self.assertEqual(verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo"), [])
+        self.assertTrue(verify(record, now_utc=FIXED_NOW))
+        record = sample()
+        record.pop("xchief_mt5_demo")
+        self.assertEqual(verify(record, now_utc=FIXED_NOW, venue="toobit"), [])
+        self.assertTrue(verify(record, now_utc=FIXED_NOW))
+
+    def test_scoped_xchief_still_fails_closed_for_wrong_mode(self):
+        record = sample()
+        record["xchief_mt5_demo"]["account_trade_mode"] = "ACCOUNT_TRADE_MODE_REAL"
+        self.assertTrue(verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo"))
+        with self.assertRaises(ValueError):
+            verify(record, now_utc=FIXED_NOW, venue="unknown")
+
     def test_missing_sandbox_blocks_external_demo(self):
         record = sample()
         record["toobit_sandbox"]["account_access_verified"] = False
