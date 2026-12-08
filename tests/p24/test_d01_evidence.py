@@ -13,7 +13,7 @@ def sample():
         "evidence_reference": "redacted-local-observation-001",
     }
     return {
-        "xchief_mt5_demo": {**item, "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO", "terminal_connected": True, "server_allowlist_verified": True, "quote_symbol": "EURUSD", "quote_received_at_utc": "2026-11-30T07:59:30Z"},
+        "xchief_mt5_demo": {**item, "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO", "terminal_connected": True, "server_allowlist_verified": True, "quote_symbol": "EURUSD", "quote_bid": 1.0800, "quote_ask": 1.0802, "quote_received_at_utc": "2026-11-30T07:59:30Z"},
         "toobit": dict(item),
         "toobit_sandbox": {
             "account_access_verified": True,
@@ -50,6 +50,21 @@ class D01EvidenceTests(unittest.TestCase):
                                     for e in verify(record, now_utc=FIXED_NOW)))
                 record["xchief_mt5_demo"].pop(field)
                 self.assertTrue(verify(record, now_utc=FIXED_NOW))
+
+    def test_mt5_bid_ask_must_be_real_finite_and_ordered(self):
+        for bid, ask in ((None, 1.08), (1.08, None), (0, 1.08),
+                         (1.08, -1), (1.09, 1.08), (float("nan"), 1.08),
+                         (1.08, float("inf")), (True, 1.08),
+                         ("1.08", 1.09)):
+            with self.subTest(bid=bid, ask=ask):
+                record = sample()
+                record["xchief_mt5_demo"]["quote_bid"] = bid
+                record["xchief_mt5_demo"]["quote_ask"] = ask
+                self.assertTrue(any("invalid EURUSD bid/ask" in e for e in
+                                    verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo")))
+        record = sample()
+        record["xchief_mt5_demo"]["quote_ask"] = record["xchief_mt5_demo"]["quote_bid"]
+        self.assertEqual(verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo"), [])
 
     def test_quote_cannot_postdate_owner_observation(self):
         record = sample()
