@@ -68,6 +68,7 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
                 if tick_age < dt.timedelta(0) or tick_age > dt.timedelta(minutes=5):
                     errors.append(f"{venue_name}: EURUSD quote stale or future")
             except (AttributeError, TypeError, ValueError):
+                tick_time = None  # Invalid timestamps must never reach aware/naive comparisons.
                 errors.append(f"{venue_name}: invalid EURUSD quote UTC timestamp")
         stamp = item.get("observed_at_utc")
         try:
