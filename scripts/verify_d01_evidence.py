@@ -57,7 +57,8 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
             # These claims must originate from the owner-local read-only terminal
             # preflight. This gate does not itself connect to MT5.
             for field in ("terminal_connected", "server_allowlist_verified",
-                          "session_identity_stable", "account_identity_matches_expected"):
+                          "session_identity_stable", "account_identity_matches_expected",
+                          "emergency_stop_disengaged"):
                 if item.get(field) is not True:
                     errors.append(f"{venue_name}: {field} not evidenced")
             if item.get("quote_symbol") != "EURUSD":
