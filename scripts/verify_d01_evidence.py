@@ -89,7 +89,9 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
             if current_venue == "xchief_mt5_demo" and tick_time is not None and tick_time > parsed:
                 errors.append(f"{venue_name}: quote received after observation")
             age = now - parsed
-            if age < dt.timedelta(0) or age > max_age:
+            # MT5 account/connection identity must be observed near the quote, not merely within the general 24h evidence window.
+            effective_max_age = min(max_age, dt.timedelta(minutes=5)) if current_venue == "xchief_mt5_demo" else max_age
+            if age < dt.timedelta(0) or age > effective_max_age:
                 errors.append(f"{venue_name}: stale or future observation")
         except (AttributeError, TypeError, ValueError):
             errors.append(f"{venue_name}: invalid UTC observation timestamp")
