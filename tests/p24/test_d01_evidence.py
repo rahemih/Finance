@@ -119,6 +119,7 @@ class D01EvidenceTests(unittest.TestCase):
                                     verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo")))
         record = sample()
         record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-30T07:55:00Z"
+        record["xchief_mt5_demo"]["quote_received_at_utc"] = "2026-11-30T07:55:00Z"
         self.assertEqual(verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo"), [])
         # Toobit remains independently governed by its existing observation window.
         record = sample()
