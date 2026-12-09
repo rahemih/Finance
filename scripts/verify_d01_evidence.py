@@ -50,6 +50,8 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
         if current_venue == "xchief_mt5_demo":
             # Account mode must come from the owner-local MT5 read-only observation.
             # A server name or generic demo label is not sufficient evidence.
+            if item.get("observation_source") != "owner_local_mt5_read_only":
+                errors.append(f"{venue_name}: owner-local MT5 read-only observation provenance missing")
             if item.get("account_trade_mode") != "ACCOUNT_TRADE_MODE_DEMO":
                 errors.append(f"{venue_name}: verified MT5 DEMO account mode missing or mismatched")
         tick_time = None
