@@ -96,10 +96,15 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
         if not isinstance(ref, str) or not ref.strip():
             errors.append(f"{venue_name}: missing sanitized evidence reference")
     sandbox = record.get("toobit_sandbox") if venue in (None, "toobit") else None
+    # Public quotes, account access and a named sandbox cannot establish demo-only routing.
+    # Require separately asserted read-only virtual mode AND official demo routing proof;
+    # these claims remain review inputs, never order authorization.
     if venue in (None, "toobit") and (not isinstance(sandbox, dict) or sandbox.get("account_access_verified") is not True
+            or sandbox.get("virtual_account_mode_read_only_verified") is not True
+            or sandbox.get("demo_only_routing_officially_verified") is not True
             or not isinstance(sandbox.get("official_evidence_reference"), str)
             or not sandbox["official_evidence_reference"].strip()):
-        errors.append("Toobit external sandbox unverified: use local paper only")
+        errors.append("Toobit demo-only virtual mode/routing unverified: use local paper only")
     return errors
 
 
