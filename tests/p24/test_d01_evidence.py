@@ -67,7 +67,7 @@ class D01EvidenceTests(unittest.TestCase):
     def test_mt5_bid_ask_must_be_real_finite_and_ordered(self):
         for bid, ask in ((None, 1.08), (1.08, None), (0, 1.08),
                          (1.08, -1), (1.09, 1.08), (float("nan"), 1.08),
-                         (1.08, float("inf")), (True, 1.08),
+                         (1.08, float("inf")), (10**500, 10**501), (True, 1.08),
                          ("1.08", 1.09)):
             with self.subTest(bid=bid, ask=ask):
                 record = sample()
