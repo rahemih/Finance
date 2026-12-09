@@ -14,6 +14,16 @@ REQUIRED = ("observed_at_utc", "market_data_read_only", "timestamp_origin_verifi
             "credential_scope_verified", "evidence_reference")
 
 
+def finite_positive_price(value):
+    """Reject bool, non-finite floats and oversized JSON integers without raising."""
+    if type(value) not in (int, float):
+        return False
+    try:
+        return math.isfinite(value) and value > 0
+    except (OverflowError, ValueError, TypeError):
+        return False
+
+
 def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
     """Reject stale/future observations; caller may inject a deterministic UTC clock."""
     now = now_utc if now_utc is not None else dt.datetime.now(dt.timezone.utc)
@@ -56,7 +66,7 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
             # Reject booleans and numeric strings; never infer or synthesize prices.
             bid, ask = item.get("quote_bid"), item.get("quote_ask")
             if (type(bid) not in (int, float) or type(ask) not in (int, float)
-                    or not math.isfinite(bid) or not math.isfinite(ask)
+                    or not finite_positive_price(bid) or not finite_positive_price(ask)
                     or bid <= 0 or ask <= 0 or bid > ask):
                 errors.append(f"{venue_name}: invalid EURUSD bid/ask quote")
             tick = item.get("quote_received_at_utc")
