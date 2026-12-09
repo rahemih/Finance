@@ -110,6 +110,21 @@ class D01EvidenceTests(unittest.TestCase):
         record["xchief_mt5_demo"]["quote_received_at_utc"] = "2026-11-30T07:55:00Z"
         self.assertEqual(verify(record, now_utc=FIXED_NOW), [])
 
+    def test_mt5_account_observation_must_be_fresh_even_with_fresh_quote(self):
+        for stamp in ("2026-11-30T07:54:59Z", "2026-11-29T08:00:00Z"):
+            with self.subTest(stamp=stamp):
+                record = sample()
+                record["xchief_mt5_demo"]["observed_at_utc"] = stamp
+                self.assertTrue(any("stale or future observation" in e for e in
+                                    verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo")))
+        record = sample()
+        record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-30T07:55:00Z"
+        self.assertEqual(verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo"), [])
+        # Toobit remains independently governed by its existing observation window.
+        record = sample()
+        record["toobit"]["observed_at_utc"] = "2026-11-29T08:00:00Z"
+        self.assertEqual(verify(record, now_utc=FIXED_NOW, venue="toobit"), [])
+
     def test_venue_scoped_review_does_not_inherit_other_venue_blocker(self):
         record = sample()
         record.pop("toobit")
