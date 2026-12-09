@@ -18,6 +18,8 @@ def sample():
         "toobit": dict(item),
         "toobit_sandbox": {
             "account_access_verified": True,
+            "virtual_account_mode_read_only_verified": True,
+            "demo_only_routing_officially_verified": True,
             "official_evidence_reference": "official-account-specific-proof",
         },
     }
@@ -119,6 +121,19 @@ class D01EvidenceTests(unittest.TestCase):
         record = sample()
         record["toobit_sandbox"]["account_access_verified"] = False
         self.assertTrue(any("local paper" in e for e in verify(record, now_utc=FIXED_NOW)))
+
+    def test_public_quotes_and_account_access_cannot_substitute_demo_mode_or_routing(self):
+        for field in ("virtual_account_mode_read_only_verified",
+                      "demo_only_routing_officially_verified"):
+            for value in (None, False, 1, "true"):
+                with self.subTest(field=field, value=value):
+                    record = sample()
+                    record["toobit_sandbox"][field] = value
+                    self.assertTrue(any("local paper" in e for e in
+                                        verify(record, now_utc=FIXED_NOW, venue="toobit")))
+            record = sample()
+            record["toobit_sandbox"].pop(field)
+            self.assertTrue(verify(record, now_utc=FIXED_NOW, venue="toobit"))
 
     def test_blank_or_nontext_official_sandbox_reference_blocks(self):
         for reference in ("", "   ", 123, None):
