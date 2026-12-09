@@ -14,7 +14,7 @@ def sample():
         "evidence_reference": "redacted-local-observation-001",
     }
     return {
-        "xchief_mt5_demo": {**item, "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO", "terminal_connected": True, "server_allowlist_verified": True, "session_identity_stable": True, "account_identity_matches_expected": True, "emergency_stop_disengaged": True, "quote_symbol": "EURUSD", "quote_bid": 1.0800, "quote_ask": 1.0802, "quote_received_at_utc": "2026-11-30T07:59:30Z"},
+        "xchief_mt5_demo": {**item, "observation_source": "owner_local_mt5_read_only", "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO", "terminal_connected": True, "server_allowlist_verified": True, "session_identity_stable": True, "account_identity_matches_expected": True, "emergency_stop_disengaged": True, "quote_symbol": "EURUSD", "quote_bid": 1.0800, "quote_ask": 1.0802, "quote_received_at_utc": "2026-11-30T07:59:30Z"},
         "toobit": dict(item),
         "toobit_sandbox": {
             "account_access_verified": True,
@@ -31,6 +31,17 @@ FIXED_NOW = dt.datetime(2026, 11, 30, 8, 0, tzinfo=dt.timezone.utc)
 class D01EvidenceTests(unittest.TestCase):
     def test_complete_synthetic_fixture_is_review_only(self):
         self.assertEqual(verify(sample(), now_utc=FIXED_NOW), [])
+
+    def test_mt5_observation_provenance_fail_closed(self):
+        for source in (None, "", "synthetic", "public_quote", True):
+            with self.subTest(source=source):
+                record = sample()
+                record["xchief_mt5_demo"]["observation_source"] = source
+                self.assertTrue(any("provenance" in e for e in verify(
+                    record, now_utc=FIXED_NOW, venue="xchief_mt5_demo")))
+        record = sample()
+        record["xchief_mt5_demo"].pop("observation_source")
+        self.assertTrue(verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo"))
 
     def test_xchief_requires_observed_demo_mode(self):
         for mode in (None, "", "ACCOUNT_TRADE_MODE_REAL", "ACCOUNT_TRADE_MODE_CONTEST", 0, "demo"):
