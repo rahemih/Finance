@@ -14,7 +14,7 @@ def sample():
         "evidence_reference": "redacted-local-observation-001",
     }
     return {
-        "xchief_mt5_demo": {**item, "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO", "terminal_connected": True, "server_allowlist_verified": True, "session_identity_stable": True, "account_identity_matches_expected": True, "quote_symbol": "EURUSD", "quote_bid": 1.0800, "quote_ask": 1.0802, "quote_received_at_utc": "2026-11-30T07:59:30Z"},
+        "xchief_mt5_demo": {**item, "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO", "terminal_connected": True, "server_allowlist_verified": True, "session_identity_stable": True, "account_identity_matches_expected": True, "emergency_stop_disengaged": True, "quote_symbol": "EURUSD", "quote_bid": 1.0800, "quote_ask": 1.0802, "quote_received_at_utc": "2026-11-30T07:59:30Z"},
         "toobit": dict(item),
         "toobit_sandbox": {
             "account_access_verified": True,
@@ -65,6 +65,17 @@ class D01EvidenceTests(unittest.TestCase):
             record = sample()
             record["xchief_mt5_demo"].pop(field)
             self.assertTrue(verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo"))
+
+    def test_emergency_stop_evidence_fail_closed(self):
+        for value in (False, None, 0, 1, "true"):
+            with self.subTest(value=value):
+                record = sample()
+                record["xchief_mt5_demo"]["emergency_stop_disengaged"] = value
+                self.assertTrue(any("emergency_stop_disengaged" in error for error in
+                                    verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo")))
+        record = sample()
+        record["xchief_mt5_demo"].pop("emergency_stop_disengaged")
+        self.assertTrue(verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo"))
 
     def test_mt5_bid_ask_must_be_real_finite_and_ordered(self):
         for bid, ask in ((None, 1.08), (1.08, None), (0, 1.08),
