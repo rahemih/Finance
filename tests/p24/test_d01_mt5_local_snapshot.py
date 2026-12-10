@@ -54,6 +54,8 @@ class LocalSnapshotTests(unittest.TestCase):
         cases = [
             (FakeMT5(mode=2), {"approved-demo"}),
             (FakeMT5(connected=False), {"approved-demo"}),
+            (FakeMT5(connected="yes"), {"approved-demo"}),
+            (FakeMT5(connected=1), {"approved-demo"}),
             (FakeMT5(server="production"), {"approved-demo"}),
             (FakeMT5(switch=True), {"approved-demo"}),
             (FakeMT5(bid=0), {"approved-demo"}),
