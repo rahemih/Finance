@@ -43,13 +43,11 @@ class LocalSnapshotTests(unittest.TestCase):
     def test_private_expected_identity_is_checked_without_disclosure(self):
         matched = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC,
                            expected_login=101)["xchief_mt5_demo"]
-        mismatched = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC,
-                              expected_login=202)["xchief_mt5_demo"]
         self.assertTrue(matched["account_identity_matches_expected"])
-        self.assertFalse(mismatched["account_identity_matches_expected"])
         self.assertNotIn("101", str(matched))
-        # Check the numeric account ID as a value, not as a substring of the 2026 timestamps.
-        self.assertNotIn(202, mismatched.values())
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: account identity does not match"):
+            snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC,
+                     expected_login=202)
         for invalid in (0, -1, True, "101", 1.5):
             with self.subTest(expected_login=repr(invalid)):
                 with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
