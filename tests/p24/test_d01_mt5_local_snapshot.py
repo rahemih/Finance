@@ -40,6 +40,21 @@ class LocalSnapshotTests(unittest.TestCase):
         self.assertNotIn("101", str(result))
         self.assertEqual(item["quote_symbol"], "EURUSD")
 
+    def test_private_expected_identity_is_checked_without_disclosure(self):
+        matched = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC,
+                           expected_login=101)["xchief_mt5_demo"]
+        mismatched = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC,
+                              expected_login=202)["xchief_mt5_demo"]
+        self.assertTrue(matched["account_identity_matches_expected"])
+        self.assertFalse(mismatched["account_identity_matches_expected"])
+        self.assertNotIn("101", str(matched))
+        self.assertNotIn("202", str(mismatched))
+        for invalid in (0, -1, True, "101", 1.5):
+            with self.subTest(expected_login=repr(invalid)):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+                    snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC,
+                             expected_login=invalid)
+
     def test_invalid_identity_on_second_observation_is_blocked(self):
         class DriftMT5(FakeMT5):
             def account_info(self):
