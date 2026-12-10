@@ -9,7 +9,7 @@ UTC = dt.datetime(2026, 12, 10, 5, 0, tzinfo=dt.timezone.utc)
 
 class FakeMT5:
     def __init__(self, mode=0, connected=True, server="approved-demo", switch=False,
-                 bid=1.08, ask=1.081, tick_time=1765342800):
+                 bid=1.08, ask=1.081, tick_time=1796878800):
         self.mode, self.connected, self.server = mode, connected, server
         self.switch, self.bid, self.ask = switch, bid, ask
         self.tick_time = tick_time
@@ -51,8 +51,8 @@ class LocalSnapshotTests(unittest.TestCase):
         ]
         cases.extend([
             (FakeMT5(tick_time=None), {"approved-demo"}),
-            (FakeMT5(tick_time=1765342400), {"approved-demo"}),
-            (FakeMT5(tick_time=1765342900), {"approved-demo"}),
+            (FakeMT5(tick_time=1796878400), {"approved-demo"}),
+            (FakeMT5(tick_time=1796878900), {"approved-demo"}),
         ])
         for mt5, allowlist in cases:
             with self.subTest(case=mt5.__dict__):
