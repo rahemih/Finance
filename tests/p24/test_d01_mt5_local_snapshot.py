@@ -9,9 +9,10 @@ UTC = dt.datetime(2026, 12, 10, 5, 0, tzinfo=dt.timezone.utc)
 
 class FakeMT5:
     def __init__(self, mode=0, connected=True, server="approved-demo", switch=False,
-                 bid=1.08, ask=1.081):
+                 bid=1.08, ask=1.081, tick_time=1765342800):
         self.mode, self.connected, self.server = mode, connected, server
         self.switch, self.bid, self.ask = switch, bid, ask
+        self.tick_time = tick_time
         self.calls = 0
 
     def account_info(self):
@@ -24,7 +25,7 @@ class FakeMT5:
 
     def symbol_info_tick(self, symbol):
         assert symbol == "EURUSD"
-        return SimpleNamespace(bid=self.bid, ask=self.ask)
+        return SimpleNamespace(bid=self.bid, ask=self.ask, time=self.tick_time)
 
 
 class LocalSnapshotTests(unittest.TestCase):
@@ -48,6 +49,11 @@ class LocalSnapshotTests(unittest.TestCase):
             (FakeMT5(bid=0), {"approved-demo"}),
             (FakeMT5(bid=1.09, ask=1.08), {"approved-demo"}),
         ]
+        cases.extend([
+            (FakeMT5(tick_time=None), {"approved-demo"}),
+            (FakeMT5(tick_time=1765342400), {"approved-demo"}),
+            (FakeMT5(tick_time=1765342900), {"approved-demo"}),
+        ])
         for mt5, allowlist in cases:
             with self.subTest(case=mt5.__dict__):
                 with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
