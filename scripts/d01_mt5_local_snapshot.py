@@ -63,6 +63,8 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     age_seconds = (completed - tick_utc).total_seconds()
     if not 0 <= age_seconds <= 300:
         raise RuntimeError("BLOCKED: stale or future broker tick")
+    if expected_login is not None and first.login != expected_login:
+        raise RuntimeError("BLOCKED: account identity does not match owner-local expectation")
     return {"xchief_mt5_demo": {
         "observed_at_utc": received.isoformat(),
         "quote_received_at_utc": received.isoformat(),
