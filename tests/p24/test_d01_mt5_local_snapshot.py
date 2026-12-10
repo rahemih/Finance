@@ -48,7 +48,8 @@ class LocalSnapshotTests(unittest.TestCase):
         self.assertTrue(matched["account_identity_matches_expected"])
         self.assertFalse(mismatched["account_identity_matches_expected"])
         self.assertNotIn("101", str(matched))
-        self.assertNotIn("202", str(mismatched))
+        # Check the numeric account ID as a value, not as a substring of the 2026 timestamps.
+        self.assertNotIn(202, mismatched.values())
         for invalid in (0, -1, True, "101", 1.5):
             with self.subTest(expected_login=repr(invalid)):
                 with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
