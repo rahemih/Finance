@@ -12,8 +12,10 @@ import json
 from pathlib import Path
 
 
-def snapshot(mt5, allowed_servers, *, clock=None):
+def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     """Fail closed on mode, identity drift, disconnect or missing EURUSD tick."""
+    if expected_login is not None and (type(expected_login) is not int or expected_login <= 0):
+        raise RuntimeError("BLOCKED: expected account identity invalid")
     now = clock or (lambda: dt.datetime.now(dt.timezone.utc))
     first = mt5.account_info()
     terminal = mt5.terminal_info()
@@ -66,7 +68,7 @@ def snapshot(mt5, allowed_servers, *, clock=None):
         "terminal_connected": True,
         "server_allowlist_verified": True,
         "session_identity_stable": True,
-        "account_identity_matches_expected": False,
+        "account_identity_matches_expected": expected_login is not None and first.login == expected_login,
         "quote_session_matches_account_observation": True,
         "emergency_stop_disengaged": False,
         "quote_symbol": "EURUSD",
@@ -81,11 +83,21 @@ def snapshot(mt5, allowed_servers, *, clock=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server-allowlist-file", required=True)
+    parser.add_argument("--expected-login-file", help="private local file containing the expected numeric account ID")
     args = parser.parse_args()
     allowed = {line.strip() for line in Path(args.server_allowlist_file).read_text(
         encoding="utf-8").splitlines() if line.strip()}
     if not allowed:
         parser.error("nonempty private server allowlist required")
+    expected_login = None
+    if args.expected_login_file:
+        try:
+            raw = Path(args.expected_login_file).read_text(encoding="utf-8").strip()
+            if not raw.isascii() or not raw.isdecimal() or int(raw) <= 0:
+                raise ValueError("invalid account identity")
+            expected_login = int(raw)
+        except (OSError, ValueError):
+            parser.error("private expected account file unavailable or invalid")
     try:
         import MetaTrader5 as mt5
     except ImportError:
@@ -93,7 +105,7 @@ def main():
     if not mt5.initialize():
         parser.error("authorized MT5 terminal unavailable; no login attempted")
     try:
-        result = snapshot(mt5, allowed)
+        result = snapshot(mt5, allowed, expected_login=expected_login)
         print(json.dumps(result, indent=2))
     except RuntimeError as exc:
         parser.error(str(exc))
