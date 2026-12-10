@@ -14,6 +14,10 @@ from pathlib import Path
 
 def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     """Fail closed on mode, identity drift, disconnect or missing EURUSD tick."""
+    if (type(allowed_servers) not in (set, frozenset) or not allowed_servers
+            or any(type(server) is not str or not server.strip()
+                   for server in allowed_servers)):
+        raise RuntimeError("BLOCKED: exact server allowlist invalid")
     if expected_login is not None and (type(expected_login) is not int or expected_login <= 0):
         raise RuntimeError("BLOCKED: expected account identity invalid")
     now = clock or (lambda: dt.datetime.now(dt.timezone.utc))
