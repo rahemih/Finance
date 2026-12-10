@@ -40,9 +40,17 @@ def snapshot(mt5, allowed_servers, *, clock=None):
         raise RuntimeError("BLOCKED: invalid quote")
     if received.tzinfo is None or received.utcoffset() != dt.timedelta(0):
         raise RuntimeError("BLOCKED: local UTC clock invalid")
+    tick_epoch = getattr(tick, "time", None)
+    if type(tick_epoch) is not int or tick_epoch <= 0:
+        raise RuntimeError("BLOCKED: broker tick timestamp absent")
+    tick_utc = dt.datetime.fromtimestamp(tick_epoch, tz=dt.timezone.utc)
+    age_seconds = (received - tick_utc).total_seconds()
+    if not 0 <= age_seconds <= 300:
+        raise RuntimeError("BLOCKED: stale or future broker tick")
     return {"xchief_mt5_demo": {
         "observed_at_utc": received.isoformat(),
         "quote_received_at_utc": received.isoformat(),
+        "broker_tick_at_utc": tick_utc.isoformat(),
         "observation_source": "owner_local_mt5_read_only",
         "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO",
         "terminal_connected": True,
