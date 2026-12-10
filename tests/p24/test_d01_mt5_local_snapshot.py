@@ -66,6 +66,24 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
             snapshot(SecondServerDrift(), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_disconnect_or_account_mode_change_between_reads_blocks(self):
+        class DisconnectOnSecondRead(FakeMT5):
+            def terminal_info(self):
+                self.terminal_reads = getattr(self, "terminal_reads", 0) + 1
+                return SimpleNamespace(connected=self.terminal_reads == 1)
+
+        class ModeChangeOnSecondRead(FakeMT5):
+            def account_info(self):
+                account = super().account_info()
+                if self.calls == 2:
+                    account.trade_mode = 2
+                return account
+
+        for mt5 in (DisconnectOnSecondRead(), ModeChangeOnSecondRead()):
+            with self.subTest(case=type(mt5).__name__):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED: account switch or reconnect"):
+                    snapshot(mt5, {"approved-demo"}, clock=lambda: UTC)
+
     def test_quote_expiring_during_observation_is_blocked(self):
         times = iter((UTC, UTC + dt.timedelta(seconds=301)))
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale"):
