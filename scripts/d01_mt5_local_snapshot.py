@@ -30,9 +30,10 @@ def snapshot(mt5, allowed_servers, *, clock=None):
     if tick is None or second is None or terminal_after is None:
         raise RuntimeError("BLOCKED: quote/session observation unavailable")
     if (first.login != second.login or first.server != second.server
-            or second.trade_mode != 0 or not terminal_after.connected):
+            or type(second.trade_mode) is not int or second.trade_mode != 0
+            or not terminal_after.connected):
         raise RuntimeError("BLOCKED: account switch or reconnect during observation")
-    if not isinstance(tick.bid, (int, float)) or not isinstance(tick.ask, (int, float)):
+    if type(tick.bid) not in (int, float) or type(tick.ask) not in (int, float):
         raise RuntimeError("BLOCKED: missing quote")
     import math
     if not (math.isfinite(tick.bid) and math.isfinite(tick.ask)
