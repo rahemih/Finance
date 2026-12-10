@@ -73,6 +73,18 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
                     or not finite_positive_price(bid) or not finite_positive_price(ask)
                     or bid <= 0 or ask <= 0 or bid > ask):
                 errors.append(f"{venue_name}: invalid EURUSD bid/ask quote")
+            # A newly received quote may carry an old broker tick: validate both clocks.
+            broker_stamp = item.get("broker_tick_at_utc")
+            try:
+                broker_time = dt.datetime.fromisoformat(broker_stamp.replace("Z", "+00:00"))
+                if broker_time.tzinfo is None or broker_time.utcoffset() != dt.timedelta(0):
+                    raise ValueError("not UTC")
+                broker_age = now - broker_time
+                if broker_age < dt.timedelta(0) or broker_age > dt.timedelta(minutes=5):
+                    errors.append(f"{venue_name}: broker EURUSD tick stale or future")
+            except (AttributeError, TypeError, ValueError):
+                broker_time = None
+                errors.append(f"{venue_name}: invalid broker EURUSD tick UTC timestamp")
             tick = item.get("quote_received_at_utc")
             try:
                 tick_time = dt.datetime.fromisoformat(tick.replace("Z", "+00:00"))
@@ -89,6 +101,8 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
             parsed = dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
             if parsed.tzinfo is None or parsed.utcoffset() != dt.timedelta(0):
                 raise ValueError("not UTC")
+            if current_venue == "xchief_mt5_demo" and broker_time is not None and tick_time is not None and broker_time > tick_time:
+                errors.append(f"{venue_name}: broker tick postdates quote receipt")
             if current_venue == "xchief_mt5_demo" and tick_time is not None and tick_time > parsed:
                 errors.append(f"{venue_name}: quote received after observation")
             age = now - parsed
