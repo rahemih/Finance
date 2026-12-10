@@ -21,7 +21,7 @@ def snapshot(mt5, allowed_servers, *, clock=None):
         raise RuntimeError("BLOCKED: account/terminal observation unavailable")
     if type(first.trade_mode) is not int or first.trade_mode != 0:
         raise RuntimeError("BLOCKED: account is not MT5 DEMO")
-    if not terminal.connected or not first.server or first.server not in allowed_servers:
+    if type(terminal.connected) is not bool or not terminal.connected or not first.server or first.server not in allowed_servers:
         raise RuntimeError("BLOCKED: disconnected or server not allowlisted")
     received = now()
     tick = mt5.symbol_info_tick("EURUSD")
@@ -31,7 +31,7 @@ def snapshot(mt5, allowed_servers, *, clock=None):
         raise RuntimeError("BLOCKED: quote/session observation unavailable")
     if (first.login != second.login or first.server != second.server
             or type(second.trade_mode) is not int or second.trade_mode != 0
-            or not terminal_after.connected):
+            or type(terminal_after.connected) is not bool or not terminal_after.connected):
         raise RuntimeError("BLOCKED: account switch or reconnect during observation")
     if type(tick.bid) not in (int, float) or type(tick.ask) not in (int, float):
         raise RuntimeError("BLOCKED: missing quote")
