@@ -66,6 +66,13 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: account switch"):
             snapshot(DriftMT5(), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_malformed_allowlist_never_matches_server_by_substring(self):
+        for invalid in ("approved-demo", ["approved-demo"], {}, set(),
+                        {""}, {"  "}, {42}, {True}):
+            with self.subTest(allowlist=repr(invalid)):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED: exact server allowlist"):
+                    snapshot(FakeMT5(), invalid, clock=lambda: UTC)
+
     def test_malformed_server_identity_fails_closed(self):
         for bad in (None, "", "  ", 42, True, [], {}):
             with self.subTest(server=repr(bad)):
