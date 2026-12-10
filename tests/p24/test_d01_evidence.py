@@ -14,7 +14,7 @@ def sample():
         "evidence_reference": "redacted-local-observation-001",
     }
     return {
-        "xchief_mt5_demo": {**item, "observation_source": "owner_local_mt5_read_only", "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO", "terminal_connected": True, "server_allowlist_verified": True, "session_identity_stable": True, "account_identity_matches_expected": True, "quote_session_matches_account_observation": True, "emergency_stop_disengaged": True, "quote_symbol": "EURUSD", "quote_bid": 1.0800, "quote_ask": 1.0802, "quote_received_at_utc": "2026-11-30T07:59:30Z"},
+        "xchief_mt5_demo": {**item, "observation_source": "owner_local_mt5_read_only", "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO", "terminal_connected": True, "server_allowlist_verified": True, "session_identity_stable": True, "account_identity_matches_expected": True, "quote_session_matches_account_observation": True, "emergency_stop_disengaged": True, "quote_symbol": "EURUSD", "quote_bid": 1.0800, "quote_ask": 1.0802, "quote_received_at_utc": "2026-11-30T07:59:30Z", "broker_tick_at_utc": "2026-11-30T07:59:20Z"},
         "toobit": dict(item),
         "toobit_sandbox": {
             "account_access_verified": True,
@@ -121,6 +121,22 @@ class D01EvidenceTests(unittest.TestCase):
         record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-30T07:59:00Z"
         self.assertTrue(any("quote received after observation" in e
                             for e in verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo")))
+
+    def test_broker_tick_time_independent_of_fresh_receipt(self):
+        for stamp in (None, "", "2026-11-30T07:54:59Z",
+                      "2026-11-30T08:00:01Z", "2026-11-30T07:59:20"):
+            with self.subTest(stamp=stamp):
+                record = sample()
+                record["xchief_mt5_demo"]["broker_tick_at_utc"] = stamp
+                errors = verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo")
+                if stamp == "2026-11-30T07:59:20":
+                    self.assertEqual(errors, [])
+                else:
+                    self.assertTrue(any("broker EURUSD tick" in error for error in errors))
+        record = sample()
+        record["xchief_mt5_demo"]["broker_tick_at_utc"] = "2026-11-30T07:59:40Z"
+        self.assertTrue(any("broker tick postdates quote receipt" in error for error
+                            in verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo")))
 
     def test_mt5_quote_timestamp_freshness_fail_closed(self):
         for stamp in (None, "", "2026-11-30T07:54:59Z",
