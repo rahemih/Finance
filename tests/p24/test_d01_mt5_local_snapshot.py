@@ -9,16 +9,16 @@ UTC = dt.datetime(2026, 12, 10, 5, 0, tzinfo=dt.timezone.utc)
 
 class FakeMT5:
     def __init__(self, mode=0, connected=True, server="approved-demo", switch=False,
-                 bid=1.08, ask=1.081, tick_time=1796878800):
+                 bid=1.08, ask=1.081, tick_time=1796878800, login=101):
         self.mode, self.connected, self.server = mode, connected, server
         self.switch, self.bid, self.ask = switch, bid, ask
-        self.tick_time = tick_time
+        self.tick_time, self.login = tick_time, login
         self.calls = 0
 
     def account_info(self):
         self.calls += 1
         return SimpleNamespace(trade_mode=self.mode, server=self.server,
-                               login=101 if self.calls == 1 or not self.switch else 202)
+                               login=self.login if self.calls == 1 or not self.switch else 202)
 
     def terminal_info(self):
         return SimpleNamespace(connected=self.connected)
@@ -40,6 +40,16 @@ class LocalSnapshotTests(unittest.TestCase):
         self.assertNotIn("101", str(result))
         self.assertEqual(item["quote_symbol"], "EURUSD")
 
+    def test_invalid_identity_on_second_observation_is_blocked(self):
+        class DriftMT5(FakeMT5):
+            def account_info(self):
+                account = super().account_info()
+                if self.calls == 2:
+                    account.login = None
+                return account
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: account switch"):
+            snapshot(DriftMT5(), {"approved-demo"}, clock=lambda: UTC)
+
     def test_quote_expiring_during_observation_is_blocked(self):
         times = iter((UTC, UTC + dt.timedelta(seconds=301)))
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale"):
@@ -53,6 +63,11 @@ class LocalSnapshotTests(unittest.TestCase):
     def test_fail_closed_cases(self):
         cases = [
             (FakeMT5(mode=2), {"approved-demo"}),
+            (FakeMT5(login=None), {"approved-demo"}),
+            (FakeMT5(login="101"), {"approved-demo"}),
+            (FakeMT5(login=True), {"approved-demo"}),
+            (FakeMT5(login=0), {"approved-demo"}),
+            (FakeMT5(login=-1), {"approved-demo"}),
             (FakeMT5(connected=False), {"approved-demo"}),
             (FakeMT5(connected="yes"), {"approved-demo"}),
             (FakeMT5(connected=1), {"approved-demo"}),
