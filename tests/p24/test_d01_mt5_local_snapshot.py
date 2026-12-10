@@ -48,6 +48,8 @@ class LocalSnapshotTests(unittest.TestCase):
             (FakeMT5(switch=True), {"approved-demo"}),
             (FakeMT5(bid=0), {"approved-demo"}),
             (FakeMT5(bid=1.09, ask=1.08), {"approved-demo"}),
+            (FakeMT5(bid=True), {"approved-demo"}),
+            (FakeMT5(ask=False), {"approved-demo"}),
         ]
         cases.extend([
             (FakeMT5(tick_time=None), {"approved-demo"}),
