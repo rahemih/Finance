@@ -45,7 +45,10 @@ def snapshot(mt5, allowed_servers, *, clock=None):
     if type(tick_epoch) is not int or tick_epoch <= 0:
         raise RuntimeError("BLOCKED: broker tick timestamp absent")
     tick_utc = dt.datetime.fromtimestamp(tick_epoch, tz=dt.timezone.utc)
-    age_seconds = (received - tick_utc).total_seconds()
+    completed = now()
+    if completed.tzinfo is None or completed.utcoffset() != dt.timedelta(0) or completed < received:
+        raise RuntimeError("BLOCKED: observation clock moved backwards or lost UTC")
+    age_seconds = (completed - tick_utc).total_seconds()
     if not 0 <= age_seconds <= 300:
         raise RuntimeError("BLOCKED: stale or future broker tick")
     return {"xchief_mt5_demo": {
