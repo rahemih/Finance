@@ -148,6 +148,7 @@ class D01EvidenceTests(unittest.TestCase):
                                     for e in verify(record, now_utc=FIXED_NOW)))
         record = sample()
         record["xchief_mt5_demo"]["quote_received_at_utc"] = "2026-11-30T07:55:00Z"
+        record["xchief_mt5_demo"]["broker_tick_at_utc"] = "2026-11-30T07:55:00Z"
         self.assertEqual(verify(record, now_utc=FIXED_NOW), [])
 
     def test_mt5_account_observation_must_be_fresh_even_with_fresh_quote(self):
@@ -160,6 +161,7 @@ class D01EvidenceTests(unittest.TestCase):
         record = sample()
         record["xchief_mt5_demo"]["observed_at_utc"] = "2026-11-30T07:55:00Z"
         record["xchief_mt5_demo"]["quote_received_at_utc"] = "2026-11-30T07:55:00Z"
+        record["xchief_mt5_demo"]["broker_tick_at_utc"] = "2026-11-30T07:55:00Z"
         self.assertEqual(verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo"), [])
         # Toobit remains independently governed by its existing observation window.
         record = sample()
