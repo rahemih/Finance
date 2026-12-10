@@ -40,6 +40,16 @@ class LocalSnapshotTests(unittest.TestCase):
         self.assertNotIn("101", str(result))
         self.assertEqual(item["quote_symbol"], "EURUSD")
 
+    def test_quote_expiring_during_observation_is_blocked(self):
+        times = iter((UTC, UTC + dt.timedelta(seconds=301)))
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale"):
+            snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: next(times))
+
+    def test_clock_rollback_is_blocked(self):
+        times = iter((UTC, UTC - dt.timedelta(seconds=1)))
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: observation clock"):
+            snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: next(times))
+
     def test_fail_closed_cases(self):
         cases = [
             (FakeMT5(mode=2), {"approved-demo"}),
