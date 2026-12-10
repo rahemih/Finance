@@ -1,0 +1,58 @@
+"""Offline D01 MT5 collector tests: no network or installed MT5 dependency."""
+import datetime as dt
+import unittest
+from types import SimpleNamespace
+from scripts.d01_mt5_local_snapshot import snapshot
+
+UTC = dt.datetime(2026, 12, 10, 5, 0, tzinfo=dt.timezone.utc)
+
+
+class FakeMT5:
+    def __init__(self, mode=0, connected=True, server="approved-demo", switch=False,
+                 bid=1.08, ask=1.081):
+        self.mode, self.connected, self.server = mode, connected, server
+        self.switch, self.bid, self.ask = switch, bid, ask
+        self.calls = 0
+
+    def account_info(self):
+        self.calls += 1
+        return SimpleNamespace(trade_mode=self.mode, server=self.server,
+                               login=101 if self.calls == 1 or not self.switch else 202)
+
+    def terminal_info(self):
+        return SimpleNamespace(connected=self.connected)
+
+    def symbol_info_tick(self, symbol):
+        assert symbol == "EURUSD"
+        return SimpleNamespace(bid=self.bid, ask=self.ask)
+
+
+class LocalSnapshotTests(unittest.TestCase):
+    def test_sanitized_read_only_snapshot_requires_separate_review(self):
+        result = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC)
+        item = result["xchief_mt5_demo"]
+        self.assertEqual(item["account_trade_mode"], "ACCOUNT_TRADE_MODE_DEMO")
+        self.assertFalse(item["account_identity_matches_expected"])
+        self.assertFalse(item["credential_scope_verified"])
+        self.assertFalse(item["emergency_stop_disengaged"])
+        self.assertNotIn("login", str(result))
+        self.assertNotIn("101", str(result))
+        self.assertEqual(item["quote_symbol"], "EURUSD")
+
+    def test_fail_closed_cases(self):
+        cases = [
+            (FakeMT5(mode=2), {"approved-demo"}),
+            (FakeMT5(connected=False), {"approved-demo"}),
+            (FakeMT5(server="production"), {"approved-demo"}),
+            (FakeMT5(switch=True), {"approved-demo"}),
+            (FakeMT5(bid=0), {"approved-demo"}),
+            (FakeMT5(bid=1.09, ask=1.08), {"approved-demo"}),
+        ]
+        for mt5, allowlist in cases:
+            with self.subTest(case=mt5.__dict__):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+                    snapshot(mt5, allowlist, clock=lambda: UTC)
+
+
+if __name__ == "__main__":
+    unittest.main()
