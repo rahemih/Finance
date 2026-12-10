@@ -110,6 +110,14 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale"):
             snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: next(times))
 
+    def test_broker_tick_after_quote_receipt_blocks_even_if_before_completion(self):
+        # The offline verifier rejects this ordering; the collector must too.
+        times = iter((UTC, UTC + dt.timedelta(seconds=2)))
+        future_tick = int((UTC + dt.timedelta(seconds=1)).timestamp())
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED:.*inconsistent broker tick"):
+            snapshot(FakeMT5(tick_time=future_tick), {"approved-demo"},
+                     clock=lambda: next(times))
+
     def test_clock_rollback_is_blocked(self):
         times = iter((UTC, UTC - dt.timedelta(seconds=1)))
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: observation clock"):
