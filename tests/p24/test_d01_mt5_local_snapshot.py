@@ -50,6 +50,22 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: account switch"):
             snapshot(DriftMT5(), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_malformed_server_identity_fails_closed(self):
+        for bad in (None, "", "  ", 42, True, [], {}):
+            with self.subTest(server=repr(bad)):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+                    snapshot(FakeMT5(server=bad), {"approved-demo"}, clock=lambda: UTC)
+
+        class SecondServerDrift(FakeMT5):
+            def account_info(self):
+                account = super().account_info()
+                if self.calls == 2:
+                    account.server = []
+                return account
+
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+            snapshot(SecondServerDrift(), {"approved-demo"}, clock=lambda: UTC)
+
     def test_quote_expiring_during_observation_is_blocked(self):
         times = iter((UTC, UTC + dt.timedelta(seconds=301)))
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale"):
