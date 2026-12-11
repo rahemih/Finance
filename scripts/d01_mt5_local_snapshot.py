@@ -56,6 +56,10 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     tick_epoch = getattr(tick, "time", None)
     if type(tick_epoch) is not int or tick_epoch <= 0:
         raise RuntimeError("BLOCKED: broker tick timestamp absent")
+    tick_msc = getattr(tick, "time_msc", None)
+    if tick_msc is not None and (type(tick_msc) is not int or tick_msc <= 0
+                                 or tick_msc // 1000 != tick_epoch):
+        raise RuntimeError("BLOCKED: broker tick millisecond timestamp inconsistent")
     tick_utc = dt.datetime.fromtimestamp(tick_epoch, tz=dt.timezone.utc)
     completed = now()
     if completed.tzinfo is None or completed.utcoffset() != dt.timedelta(0) or completed < received:
