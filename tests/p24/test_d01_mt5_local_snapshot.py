@@ -124,12 +124,19 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale"):
             snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: next(times))
 
-    def test_broker_tick_after_quote_receipt_blocks_even_if_before_completion(self):
-        # The offline verifier rejects this ordering; the collector must too.
+    def test_tick_during_observation_window_is_accepted_without_certifying_origin(self):
         times = iter((UTC, UTC + dt.timedelta(seconds=2)))
-        future_tick = int((UTC + dt.timedelta(seconds=1)).timestamp())
-        with self.assertRaisesRegex(RuntimeError, "BLOCKED:.*inconsistent broker tick"):
-            snapshot(FakeMT5(tick_time=future_tick), {"approved-demo"},
+        during_call = int((UTC + dt.timedelta(seconds=1)).timestamp())
+        item = snapshot(FakeMT5(tick_time=during_call), {"approved-demo"},
+                        clock=lambda: next(times))["xchief_mt5_demo"]
+        self.assertFalse(item["timestamp_origin_verified"])
+        self.assertEqual(item["quote_received_at_utc"], (UTC + dt.timedelta(seconds=2)).isoformat())
+
+    def test_tick_after_completed_observation_is_blocked(self):
+        times = iter((UTC, UTC + dt.timedelta(seconds=2)))
+        after_call = int((UTC + dt.timedelta(seconds=3)).timestamp())
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale, future or inconsistent"):
+            snapshot(FakeMT5(tick_time=after_call), {"approved-demo"},
                      clock=lambda: next(times))
 
     def test_optional_mt5_millisecond_timestamp_must_match_seconds(self):
@@ -153,9 +160,8 @@ class LocalSnapshotTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "BLOCKED: broker tick millisecond"):
                     snapshot(MillisecondMT5(invalid), {"approved-demo"}, clock=lambda: UTC)
 
-    def test_subsecond_future_tick_is_blocked_at_receipt(self):
-        # Same integer second is not enough: MT5 time_msc may be newer
-        # than the observed quote receipt, even when completion is later.
+    def test_subsecond_tick_during_call_is_accepted_but_future_tick_blocked(self):
+        # Millisecond ticks within the read window are valid; after its end is not.
         class SubsecondMT5(FakeMT5):
             def symbol_info_tick(self, symbol):
                 tick = super().symbol_info_tick(symbol)
@@ -164,6 +170,11 @@ class LocalSnapshotTests(unittest.TestCase):
 
         times = iter((UTC + dt.timedelta(milliseconds=250),
                       UTC + dt.timedelta(milliseconds=750)))
+        item = snapshot(SubsecondMT5(), {"approved-demo"},
+                        clock=lambda: next(times))["xchief_mt5_demo"]
+        self.assertFalse(item["timestamp_origin_verified"])
+        times = iter((UTC + dt.timedelta(milliseconds=250),
+                      UTC + dt.timedelta(milliseconds=400)))
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale, future or inconsistent"):
             snapshot(SubsecondMT5(), {"approved-demo"}, clock=lambda: next(times))
 
