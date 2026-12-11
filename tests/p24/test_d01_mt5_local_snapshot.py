@@ -152,6 +152,20 @@ class LocalSnapshotTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "BLOCKED: broker tick millisecond"):
                     snapshot(MillisecondMT5(invalid), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_subsecond_future_tick_is_blocked_at_receipt(self):
+        # Same integer second is not enough: MT5 time_msc may be newer
+        # than the observed quote receipt, even when completion is later.
+        class SubsecondMT5(FakeMT5):
+            def symbol_info_tick(self, symbol):
+                tick = super().symbol_info_tick(symbol)
+                tick.time_msc = self.tick_time * 1000 + 500
+                return tick
+
+        times = iter((UTC + dt.timedelta(milliseconds=250),
+                      UTC + dt.timedelta(milliseconds=750)))
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale, future or inconsistent"):
+            snapshot(SubsecondMT5(), {"approved-demo"}, clock=lambda: next(times))
+
     def test_clock_rollback_is_blocked(self):
         times = iter((UTC, UTC - dt.timedelta(seconds=1)))
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: observation clock"):
