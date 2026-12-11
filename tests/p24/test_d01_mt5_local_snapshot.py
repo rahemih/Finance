@@ -193,6 +193,13 @@ class LocalSnapshotTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
                         snapshot(FakeMT5(**quote), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_out_of_range_broker_timestamp_fails_closed(self):
+        # A malformed MT5 timestamp must not escape as an unhandled platform error.
+        for timestamp in (10 ** 30,):
+            with self.subTest(timestamp=timestamp):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED: broker tick timestamp out of range"):
+                    snapshot(FakeMT5(tick_time=timestamp), {"approved-demo"}, clock=lambda: UTC)
+
     def test_fail_closed_cases(self):
         cases = [
             (FakeMT5(mode=2), {"approved-demo"}),
