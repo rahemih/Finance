@@ -40,6 +40,20 @@ class LocalSnapshotTests(unittest.TestCase):
         self.assertNotIn("101", str(result))
         self.assertEqual(item["quote_symbol"], "EURUSD")
 
+    def test_owner_local_snapshot_cannot_self_certify_governance(self):
+        # A matching private account identity is still only an unreviewed input.
+        from scripts.verify_d01_evidence import verify
+        observed = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC,
+                            expected_login=101)
+        item = observed["xchief_mt5_demo"]
+        self.assertTrue(item["account_identity_matches_expected"])
+        errors = verify(observed, now_utc=UTC, venue="xchief_mt5_demo")
+        for flag in ("timestamp_origin_verified", "credential_scope_verified",
+                     "emergency_stop_disengaged"):
+            self.assertIs(item[flag], False)
+            self.assertTrue(any(flag in error for error in errors))
+        self.assertNotIn("101", str(observed))
+
     def test_private_expected_identity_is_checked_without_disclosure(self):
         matched = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC,
                            expected_login=101)["xchief_mt5_demo"]
