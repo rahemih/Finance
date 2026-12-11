@@ -183,6 +183,16 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: observation clock"):
             snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: next(times))
 
+    def test_nonfinite_and_non_numeric_quotes_fail_closed(self):
+        # A DEMO identity must never turn malformed EURUSD prices into evidence.
+        for value in (float("nan"), float("inf"), -float("inf"), "1.08", None):
+            for side in ("bid", "ask"):
+                with self.subTest(side=side, value=repr(value)):
+                    quote = {"bid": 1.08, "ask": 1.081}
+                    quote[side] = value
+                    with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+                        snapshot(FakeMT5(**quote), {"approved-demo"}, clock=lambda: UTC)
+
     def test_fail_closed_cases(self):
         cases = [
             (FakeMT5(mode=2), {"approved-demo"}),
