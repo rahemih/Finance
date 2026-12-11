@@ -132,6 +132,26 @@ class LocalSnapshotTests(unittest.TestCase):
             snapshot(FakeMT5(tick_time=future_tick), {"approved-demo"},
                      clock=lambda: next(times))
 
+    def test_optional_mt5_millisecond_timestamp_must_match_seconds(self):
+        class MillisecondMT5(FakeMT5):
+            def __init__(self, milliseconds):
+                super().__init__()
+                self.milliseconds = milliseconds
+
+            def symbol_info_tick(self, symbol):
+                tick = super().symbol_info_tick(symbol)
+                tick.time_msc = self.milliseconds
+                return tick
+
+        valid = 1796878800001
+        self.assertEqual(snapshot(MillisecondMT5(valid), {"approved-demo"},
+                                  clock=lambda: UTC)["xchief_mt5_demo"]["quote_symbol"], "EURUSD")
+        for invalid in (0, -1, True, "1796878800000", 1796878799999,
+                        1796878801000, 1796878800):
+            with self.subTest(milliseconds=repr(invalid)):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED: broker tick millisecond"):
+                    snapshot(MillisecondMT5(invalid), {"approved-demo"}, clock=lambda: UTC)
+
     def test_clock_rollback_is_blocked(self):
         times = iter((UTC, UTC - dt.timedelta(seconds=1)))
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: observation clock"):
