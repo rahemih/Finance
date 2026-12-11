@@ -124,15 +124,15 @@ class D01EvidenceTests(unittest.TestCase):
 
     def test_broker_tick_time_independent_of_fresh_receipt(self):
         for stamp in (None, "", "2026-11-30T07:54:59Z",
-                      "2026-11-30T08:00:01Z", "2026-11-30T07:59:20"):
+                      "2026-11-30T08:00:01Z", "2026-11-30T07:59:20+03:30"):
             with self.subTest(stamp=stamp):
                 record = sample()
                 record["xchief_mt5_demo"]["broker_tick_at_utc"] = stamp
                 errors = verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo")
-                if stamp == "2026-11-30T07:59:20":
-                    self.assertEqual(errors, [])
-                else:
-                    self.assertTrue(any("broker EURUSD tick" in error for error in errors))
+                self.assertTrue(any("broker EURUSD tick" in error for error in errors))
+        record = sample()
+        record["xchief_mt5_demo"]["broker_tick_at_utc"] = "2026-11-30T07:59:20Z"
+        self.assertEqual(verify(record, now_utc=FIXED_NOW, venue="xchief_mt5_demo"), [])
         record = sample()
         record["xchief_mt5_demo"]["broker_tick_at_utc"] = "2026-11-30T07:59:40Z"
         self.assertTrue(any("broker tick postdates quote receipt" in error for error
