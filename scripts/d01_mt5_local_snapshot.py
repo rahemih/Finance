@@ -69,15 +69,15 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     if completed.tzinfo is None or completed.utcoffset() != dt.timedelta(0) or completed < received:
         raise RuntimeError("BLOCKED: observation clock moved backwards or lost UTC")
     age_seconds = (completed - tick_utc).total_seconds()
-    if not 0 <= age_seconds <= 300 or tick_utc > received:
-        # A broker tick observed after the recorded quote-receipt instant cannot
-        # be reconciled with the offline evidence gate; reject at collection.
+    if not 0 <= age_seconds <= 300 or tick_utc > completed:
+        # Tick time must not exceed the end of the observation window.
+        # Ticks created during the MT5 call are valid; source-time trust remains unverified.
         raise RuntimeError("BLOCKED: stale, future or inconsistent broker tick")
     if expected_login is not None and first.login != expected_login:
         raise RuntimeError("BLOCKED: account identity does not match owner-local expectation")
     return {"xchief_mt5_demo": {
         "observed_at_utc": received.isoformat(),
-        "quote_received_at_utc": received.isoformat(),
+        "quote_received_at_utc": completed.isoformat(),
         "broker_tick_at_utc": tick_utc.isoformat(),
         "observation_source": "owner_local_mt5_read_only",
         "account_trade_mode": "ACCOUNT_TRADE_MODE_DEMO",
