@@ -143,7 +143,8 @@ class LocalSnapshotTests(unittest.TestCase):
                 tick.time_msc = self.milliseconds
                 return tick
 
-        valid = 1796878800001
+        # A valid tick must not be later than the recorded receipt instant (UTC).
+        valid = 1796878800000
         self.assertEqual(snapshot(MillisecondMT5(valid), {"approved-demo"},
                                   clock=lambda: UTC)["xchief_mt5_demo"]["quote_symbol"], "EURUSD")
         for invalid in (0, -1, True, "1796878800000", 1796878799999,
