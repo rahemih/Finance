@@ -62,9 +62,12 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
         raise RuntimeError("BLOCKED: broker tick millisecond timestamp inconsistent")
     # Prefer the broker's millisecond precision when available. Comparing only
     # integer seconds can wrongly accept a tick later than quote receipt.
-    tick_utc = dt.datetime.fromtimestamp(
-        tick_msc / 1000 if tick_msc is not None else tick_epoch,
-        tz=dt.timezone.utc)
+    try:
+        tick_utc = dt.datetime.fromtimestamp(
+            tick_msc / 1000 if tick_msc is not None else tick_epoch,
+            tz=dt.timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        raise RuntimeError("BLOCKED: broker tick timestamp out of range") from None
     completed = now()
     if completed.tzinfo is None or completed.utcoffset() != dt.timedelta(0) or completed < received:
         raise RuntimeError("BLOCKED: observation clock moved backwards or lost UTC")
