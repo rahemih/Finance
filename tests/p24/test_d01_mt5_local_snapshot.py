@@ -221,6 +221,23 @@ class LocalSnapshotTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
                         snapshot(FakeMT5(**quote), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_missing_bid_or_ask_field_fails_closed(self):
+        class MissingSideMT5(FakeMT5):
+            def __init__(self, missing_side):
+                super().__init__()
+                self.missing_side = missing_side
+
+            def symbol_info_tick(self, symbol):
+                tick = super().symbol_info_tick(symbol)
+                delattr(tick, self.missing_side)
+                return tick
+
+        for missing_side in ("bid", "ask"):
+            with self.subTest(side=missing_side):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED: missing quote"):
+                    snapshot(MissingSideMT5(missing_side), {"approved-demo"},
+                             clock=lambda: UTC)
+
     def test_out_of_range_broker_timestamp_fails_closed(self):
         # A malformed MT5 timestamp must not escape as an unhandled platform error.
         for timestamp in (10 ** 30,):
