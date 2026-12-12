@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts import d01_mt5_local_snapshot as collector
+from scripts.verify_d01_evidence import verify
 
 
 class SyntheticTerminal:
@@ -76,6 +77,11 @@ class LocalCliEvidenceTests(unittest.TestCase):
         self.assertFalse(item["timestamp_origin_verified"])
         self.assertFalse(item["emergency_stop_disengaged"])
         self.assertEqual(item["evidence_reference"], "OWNER_LOCAL_UNREVIEWED")
+        errors = verify(json.loads(raw), venue="xchief_mt5_demo")
+        for field in ("credential_scope_verified", "timestamp_origin_verified",
+                      "emergency_stop_disengaged"):
+            self.assertTrue(any(field in error for error in errors), field)
+        self.assertTrue(errors)
 
 
 if __name__ == "__main__":
