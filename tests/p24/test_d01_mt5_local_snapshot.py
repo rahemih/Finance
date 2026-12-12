@@ -290,6 +290,15 @@ class LocalSnapshotTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
                         snapshot(FakeMT5(**quote), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_oversized_numeric_quotes_fail_closed_without_overflow(self):
+        # Python math.isfinite can raise OverflowError for enormous integers.
+        for side in ("bid", "ask"):
+            with self.subTest(side=side):
+                quote = {"bid": 1.08, "ask": 1.081}
+                quote[side] = 10 ** 10000
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED: invalid quote"):
+                    snapshot(FakeMT5(**quote), {"approved-demo"}, clock=lambda: UTC)
+
     def test_missing_bid_or_ask_field_fails_closed(self):
         class MissingSideMT5(FakeMT5):
             def __init__(self, missing_side):
