@@ -36,6 +36,9 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
             or first.server not in allowed_servers):
         raise RuntimeError("BLOCKED: disconnected or server not allowlisted")
     received = now()
+    if (not isinstance(received, dt.datetime) or received.tzinfo is None
+            or received.utcoffset() != dt.timedelta(0)):
+        raise RuntimeError("BLOCKED: local UTC clock invalid")
     tick = mt5.symbol_info_tick("EURUSD")
     second = mt5.account_info()
     terminal_after = mt5.terminal_info()
