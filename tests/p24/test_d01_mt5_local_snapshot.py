@@ -89,6 +89,19 @@ class LocalSnapshotTests(unittest.TestCase):
                     snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC,
                              expected_login=invalid)
 
+    def test_wrong_expected_account_blocks_before_quote_read(self):
+        class NoQuoteOnMismatch(FakeMT5):
+            def symbol_info_tick(self, symbol):
+                self.quote_requested = True
+                raise AssertionError("quote must not be read for wrong account")
+
+        terminal = NoQuoteOnMismatch()
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: account identity does not match"):
+            snapshot(terminal, {"approved-demo"}, clock=lambda: UTC,
+                     expected_login=202)
+        self.assertFalse(getattr(terminal, "quote_requested", False))
+        self.assertEqual(terminal.calls, 1)
+
     def test_invalid_identity_on_second_observation_is_blocked(self):
         class DriftMT5(FakeMT5):
             def account_info(self):
