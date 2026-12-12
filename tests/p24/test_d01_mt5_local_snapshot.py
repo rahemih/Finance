@@ -29,6 +29,16 @@ class FakeMT5:
 
 
 class LocalSnapshotTests(unittest.TestCase):
+    def test_owner_local_cli_requires_private_expected_identity_file(self):
+        # Argument validation must fail before importing MT5 or touching a venue.
+        from unittest.mock import patch
+        from scripts.d01_mt5_local_snapshot import main
+        with patch("sys.argv", ["d01_mt5_local_snapshot.py",
+                                "--server-allowlist-file", "local-allowlist.txt"]):
+            with self.assertRaises(SystemExit) as caught:
+                main()
+        self.assertEqual(caught.exception.code, 2)
+
     def test_sanitized_read_only_snapshot_requires_separate_review(self):
         result = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC)
         item = result["xchief_mt5_demo"]
