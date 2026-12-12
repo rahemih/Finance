@@ -106,8 +106,11 @@ def main():
     parser.add_argument("--server-allowlist-file", required=True)
     parser.add_argument("--expected-login-file", required=True, help="private local file containing the expected numeric account ID")
     args = parser.parse_args()
-    allowed = {line.strip() for line in Path(args.server_allowlist_file).read_text(
-        encoding="utf-8").splitlines() if line.strip()}
+    try:
+        allowed = {line.strip() for line in Path(args.server_allowlist_file).read_text(
+            encoding="utf-8").splitlines() if line.strip()}
+    except (OSError, UnicodeError):
+        parser.error("private server allowlist unavailable or unreadable")
     if not allowed:
         parser.error("nonempty private server allowlist required")
     expected_login = None
