@@ -101,6 +101,24 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
             snapshot(SecondServerDrift(), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_missing_account_mode_field_fails_closed_on_both_reads(self):
+        class MissingModeMT5(FakeMT5):
+            def __init__(self, missing_read):
+                super().__init__()
+                self.missing_read = missing_read
+
+            def account_info(self):
+                account = super().account_info()
+                if self.calls == self.missing_read:
+                    del account.trade_mode
+                return account
+
+        for missing_read in (1, 2):
+            with self.subTest(read=missing_read):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+                    snapshot(MissingModeMT5(missing_read), {"approved-demo"},
+                             clock=lambda: UTC)
+
     def test_disconnect_or_account_mode_change_between_reads_blocks(self):
         class DisconnectOnSecondRead(FakeMT5):
             def terminal_info(self):
