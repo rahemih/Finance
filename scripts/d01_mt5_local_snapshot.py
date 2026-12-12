@@ -45,11 +45,13 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
             or type(getattr(second, "trade_mode", None)) is not int or second.trade_mode != 0
             or type(terminal_after.connected) is not bool or not terminal_after.connected):
         raise RuntimeError("BLOCKED: account switch or reconnect during observation")
-    if type(tick.bid) not in (int, float) or type(tick.ask) not in (int, float):
+    bid = getattr(tick, "bid", None)
+    ask = getattr(tick, "ask", None)
+    if type(bid) not in (int, float) or type(ask) not in (int, float):
         raise RuntimeError("BLOCKED: missing quote")
     import math
-    if not (math.isfinite(tick.bid) and math.isfinite(tick.ask)
-            and 0 < tick.bid <= tick.ask):
+    if not (math.isfinite(bid) and math.isfinite(ask)
+            and 0 < bid <= ask):
         raise RuntimeError("BLOCKED: invalid quote")
     if received.tzinfo is None or received.utcoffset() != dt.timedelta(0):
         raise RuntimeError("BLOCKED: local UTC clock invalid")
@@ -91,7 +93,7 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
         "quote_session_matches_account_observation": True,
         "emergency_stop_disengaged": False,
         "quote_symbol": "EURUSD",
-        "quote_bid": tick.bid, "quote_ask": tick.ask,
+        "quote_bid": bid, "quote_ask": ask,
         "market_data_read_only": True,
         "timestamp_origin_verified": False,
         "credential_scope_verified": False,
