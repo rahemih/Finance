@@ -108,6 +108,21 @@ class LocalSnapshotTests(unittest.TestCase):
                     snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC,
                              expected_login=invalid)
 
+    def test_non_demo_or_unapproved_server_blocks_before_quote_read(self):
+        # A wrong venue mode or server must not even request EURUSD prices.
+        class NoQuoteOnUnsafeSession(FakeMT5):
+            def symbol_info_tick(self, symbol):
+                raise AssertionError("unsafe session must not request a quote")
+
+        for settings in ({"mode": 2}, {"mode": 1}, {"server": "production"},
+                         {"connected": False}):
+            with self.subTest(settings=settings):
+                terminal = NoQuoteOnUnsafeSession(**settings)
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+                    snapshot(terminal, {"approved-demo"}, clock=lambda: UTC,
+                             expected_login=101)
+                self.assertEqual(terminal.calls, 1)
+
     def test_wrong_expected_account_blocks_before_quote_read(self):
         class NoQuoteOnMismatch(FakeMT5):
             def symbol_info_tick(self, symbol):
