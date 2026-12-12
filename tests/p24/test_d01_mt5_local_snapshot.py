@@ -52,7 +52,7 @@ class LocalSnapshotTests(unittest.TestCase):
         with patch("sys.argv", ["d01_mt5_local_snapshot.py",
                                 "--server-allowlist-file", "private-servers.txt",
                                 "--expected-login-file", "private-login.txt"]), \
-             patch("pathlib.Path.read_text", autospec=True, side_effect=local_read), \\
+             patch("pathlib.Path.read_text", autospec=True, side_effect=local_read), \
              patch.dict("sys.modules", {"MetaTrader5": None}):
             with self.assertRaises(SystemExit) as caught:
                 main()
