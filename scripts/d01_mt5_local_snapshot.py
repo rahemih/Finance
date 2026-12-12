@@ -52,8 +52,11 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     if type(bid) not in (int, float) or type(ask) not in (int, float):
         raise RuntimeError("BLOCKED: missing quote")
     import math
-    if not (math.isfinite(bid) and math.isfinite(ask)
-            and 0 < bid <= ask):
+    try:
+        valid_quote = math.isfinite(bid) and math.isfinite(ask) and 0 < bid <= ask
+    except (OverflowError, ValueError, TypeError):
+        valid_quote = False
+    if not valid_quote:
         raise RuntimeError("BLOCKED: invalid quote")
     if received.tzinfo is None or received.utcoffset() != dt.timedelta(0):
         raise RuntimeError("BLOCKED: local UTC clock invalid")
