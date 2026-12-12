@@ -39,6 +39,26 @@ class LocalSnapshotTests(unittest.TestCase):
                 main()
         self.assertEqual(caught.exception.code, 2)
 
+    def test_missing_private_expected_identity_blocks_before_mt5_initialize(self):
+        # A missing owner-local identity file must not start a terminal session.
+        from unittest.mock import patch
+        from scripts.d01_mt5_local_snapshot import main
+        original_read = __import__("pathlib").Path.read_text
+
+        def local_read(path, *args, **kwargs):
+            if str(path) == "private-servers.txt":
+                return "approved-demo\\n"
+            raise OSError("private identity unavailable")
+
+        with patch("sys.argv", ["d01_mt5_local_snapshot.py",
+                                "--server-allowlist-file", "private-servers.txt",
+                                "--expected-login-file", "private-login.txt"]), \\
+             patch("pathlib.Path.read_text", autospec=True, side_effect=local_read), \\
+             patch.dict("sys.modules", {"MetaTrader5": None}):
+            with self.assertRaises(SystemExit) as caught:
+                main()
+        self.assertEqual(caught.exception.code, 2)
+
     def test_unreadable_private_allowlist_blocks_before_mt5_access(self):
         from unittest.mock import patch
         from scripts.d01_mt5_local_snapshot import main
