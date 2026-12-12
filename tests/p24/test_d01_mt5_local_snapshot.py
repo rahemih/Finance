@@ -122,6 +122,32 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
             snapshot(SecondServerDrift(), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_missing_identity_or_connection_fields_fail_closed_on_both_reads(self):
+        # Incomplete broker responses must never escape as AttributeError or evidence.
+        for field in ("login", "server", "connected"):
+            for read in (1, 2):
+                class MissingFieldMT5(FakeMT5):
+                    def __init__(self):
+                        super().__init__()
+                        self.terminal_reads = 0
+
+                    def account_info(self):
+                        account = super().account_info()
+                        if field in ("login", "server") and self.calls == read:
+                            delattr(account, field)
+                        return account
+
+                    def terminal_info(self):
+                        self.terminal_reads += 1
+                        terminal = super().terminal_info()
+                        if field == "connected" and self.terminal_reads == read:
+                            delattr(terminal, "connected")
+                        return terminal
+
+                with self.subTest(field=field, read=read):
+                    with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
+                        snapshot(MissingFieldMT5(), {"approved-demo"}, clock=lambda: UTC)
+
     def test_missing_account_mode_field_fails_closed_on_both_reads(self):
         class MissingModeMT5(FakeMT5):
             def __init__(self, missing_read):
