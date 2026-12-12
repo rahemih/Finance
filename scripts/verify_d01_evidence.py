@@ -103,8 +103,10 @@ def verify(record, *, now_utc=None, max_age=dt.timedelta(hours=24), venue=None):
                 raise ValueError("not UTC")
             if current_venue == "xchief_mt5_demo" and broker_time is not None and tick_time is not None and broker_time > tick_time:
                 errors.append(f"{venue_name}: broker tick postdates quote receipt")
-            if current_venue == "xchief_mt5_demo" and tick_time is not None and tick_time > parsed:
-                errors.append(f"{venue_name}: quote received after observation")
+            if current_venue == "xchief_mt5_demo" and tick_time is not None and tick_time < parsed:
+                # Collector timestamps the account observation before the quote read.
+                # Completion must not predate that initial observation.
+                errors.append(f"{venue_name}: quote receipt predates account observation")
             age = now - parsed
             # MT5 account/connection identity must be observed near the quote, not merely within the general 24h evidence window.
             effective_max_age = min(max_age, dt.timedelta(minutes=5)) if current_venue == "xchief_mt5_demo" else max_age
