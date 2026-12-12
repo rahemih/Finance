@@ -302,6 +302,14 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale, future or inconsistent"):
             snapshot(SubsecondMT5(), {"approved-demo"}, clock=lambda: next(times))
 
+    def test_invalid_final_clock_fails_closed_without_attribute_error(self):
+        for final in ("invalid-clock", None, dt.datetime(2026, 12, 10, 5, 0)):
+            with self.subTest(final=repr(final)):
+                times = iter((UTC, final))
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED: observation clock"):
+                    snapshot(FakeMT5(), {"approved-demo"},
+                             clock=lambda: next(times), expected_login=101)
+
     def test_clock_rollback_is_blocked(self):
         times = iter((UTC, UTC - dt.timedelta(seconds=1)))
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: observation clock"):
