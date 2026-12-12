@@ -231,6 +231,18 @@ class LocalSnapshotTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "BLOCKED: account switch or reconnect"):
                     snapshot(mt5, {"approved-demo"}, clock=lambda: UTC)
 
+    def test_invalid_initial_clock_blocks_before_quote_request(self):
+        class NoQuoteOnBadClock(FakeMT5):
+            def symbol_info_tick(self, symbol):
+                raise AssertionError("invalid UTC clock must block before quote access")
+
+        for bad_clock in (lambda: dt.datetime(2026, 12, 10, 5, 0),
+                          lambda: "not-a-datetime"):
+            with self.subTest(clock=repr(bad_clock)):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED: local UTC clock invalid"):
+                    snapshot(NoQuoteOnBadClock(), {"approved-demo"}, clock=bad_clock,
+                             expected_login=101)
+
     def test_quote_expiring_during_observation_is_blocked(self):
         times = iter((UTC, UTC + dt.timedelta(seconds=301)))
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale"):
