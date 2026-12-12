@@ -79,7 +79,8 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     except (OverflowError, OSError, ValueError):
         raise RuntimeError("BLOCKED: broker tick timestamp out of range") from None
     completed = now()
-    if completed.tzinfo is None or completed.utcoffset() != dt.timedelta(0) or completed < received:
+    if (not isinstance(completed, dt.datetime) or completed.tzinfo is None
+            or completed.utcoffset() != dt.timedelta(0) or completed < received):
         raise RuntimeError("BLOCKED: observation clock moved backwards or lost UTC")
     age_seconds = (completed - tick_utc).total_seconds()
     if not 0 <= age_seconds <= 300 or tick_utc > completed:
