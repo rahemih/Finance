@@ -27,7 +27,7 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
         raise RuntimeError("BLOCKED: account/terminal observation unavailable")
     if type(first.login) is not int or first.login <= 0:
         raise RuntimeError("BLOCKED: account identity unavailable")
-    if type(first.trade_mode) is not int or first.trade_mode != 0:
+    if type(getattr(first, "trade_mode", None)) is not int or first.trade_mode != 0:
         raise RuntimeError("BLOCKED: account is not MT5 DEMO")
     if (type(terminal.connected) is not bool or not terminal.connected
             or type(first.server) is not str or not first.server.strip()
@@ -42,7 +42,7 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     if (type(second.login) is not int or second.login <= 0
             or first.login != second.login or type(second.server) is not str
             or not second.server.strip() or first.server != second.server
-            or type(second.trade_mode) is not int or second.trade_mode != 0
+            or type(getattr(second, "trade_mode", None)) is not int or second.trade_mode != 0
             or type(terminal_after.connected) is not bool or not terminal_after.connected):
         raise RuntimeError("BLOCKED: account switch or reconnect during observation")
     if type(tick.bid) not in (int, float) or type(tick.ask) not in (int, float):
