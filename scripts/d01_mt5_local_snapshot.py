@@ -1,7 +1,7 @@
 """Owner-local, read-only MT5 snapshot. Never logs in, sends orders or prints account IDs.
 
 Run on the owner's Windows PC with an already-open, owner-authorized DEMO MT5
-terminal: python scripts/d01_mt5_local_snapshot.py --server-allowlist-file PATH
+terminal: python scripts/d01_mt5_local_snapshot.py --server-allowlist-file PATH --expected-login-file PATH
 Requires the locally installed MetaTrader5 Python package. Output is a
 sanitized review INPUT, not evidence of broker certification or order approval.
 Keep the allowlist file private; it contains exact permitted server names.
@@ -102,7 +102,7 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--server-allowlist-file", required=True)
-    parser.add_argument("--expected-login-file", help="private local file containing the expected numeric account ID")
+    parser.add_argument("--expected-login-file", required=True, help="private local file containing the expected numeric account ID")
     args = parser.parse_args()
     allowed = {line.strip() for line in Path(args.server_allowlist_file).read_text(
         encoding="utf-8").splitlines() if line.strip()}
