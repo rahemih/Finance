@@ -25,12 +25,12 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     terminal = mt5.terminal_info()
     if first is None or terminal is None:
         raise RuntimeError("BLOCKED: account/terminal observation unavailable")
-    if type(first.login) is not int or first.login <= 0:
+    if type(getattr(first, "login", None)) is not int or first.login <= 0:
         raise RuntimeError("BLOCKED: account identity unavailable")
     if type(getattr(first, "trade_mode", None)) is not int or first.trade_mode != 0:
         raise RuntimeError("BLOCKED: account is not MT5 DEMO")
-    if (type(terminal.connected) is not bool or not terminal.connected
-            or type(first.server) is not str or not first.server.strip()
+    if (type(getattr(terminal, "connected", None)) is not bool or not terminal.connected
+            or type(getattr(first, "server", None)) is not str or not first.server.strip()
             or first.server not in allowed_servers):
         raise RuntimeError("BLOCKED: disconnected or server not allowlisted")
     received = now()
@@ -39,11 +39,11 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     terminal_after = mt5.terminal_info()
     if tick is None or second is None or terminal_after is None:
         raise RuntimeError("BLOCKED: quote/session observation unavailable")
-    if (type(second.login) is not int or second.login <= 0
-            or first.login != second.login or type(second.server) is not str
+    if (type(getattr(second, "login", None)) is not int or second.login <= 0
+            or first.login != second.login or type(getattr(second, "server", None)) is not str
             or not second.server.strip() or first.server != second.server
             or type(getattr(second, "trade_mode", None)) is not int or second.trade_mode != 0
-            or type(terminal_after.connected) is not bool or not terminal_after.connected):
+            or type(getattr(terminal_after, "connected", None)) is not bool or not terminal_after.connected):
         raise RuntimeError("BLOCKED: account switch or reconnect during observation")
     bid = getattr(tick, "bid", None)
     ask = getattr(tick, "ask", None)
