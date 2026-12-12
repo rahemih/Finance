@@ -27,6 +27,8 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
         raise RuntimeError("BLOCKED: account/terminal observation unavailable")
     if type(getattr(first, "login", None)) is not int or first.login <= 0:
         raise RuntimeError("BLOCKED: account identity unavailable")
+    if expected_login is not None and first.login != expected_login:
+        raise RuntimeError("BLOCKED: account identity does not match owner-local expectation")
     if type(getattr(first, "trade_mode", None)) is not int or first.trade_mode != 0:
         raise RuntimeError("BLOCKED: account is not MT5 DEMO")
     if (type(getattr(terminal, "connected", None)) is not bool or not terminal.connected
@@ -78,8 +80,6 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
         # Tick time must not exceed the end of the observation window.
         # Ticks created during the MT5 call are valid; source-time trust remains unverified.
         raise RuntimeError("BLOCKED: stale, future or inconsistent broker tick")
-    if expected_login is not None and first.login != expected_login:
-        raise RuntimeError("BLOCKED: account identity does not match owner-local expectation")
     return {"xchief_mt5_demo": {
         "observed_at_utc": received.isoformat(),
         "quote_received_at_utc": completed.isoformat(),
