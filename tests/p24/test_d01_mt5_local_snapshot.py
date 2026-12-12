@@ -39,6 +39,17 @@ class LocalSnapshotTests(unittest.TestCase):
                 main()
         self.assertEqual(caught.exception.code, 2)
 
+    def test_unreadable_private_allowlist_blocks_before_mt5_access(self):
+        from unittest.mock import patch
+        from scripts.d01_mt5_local_snapshot import main
+        with patch("sys.argv", ["d01_mt5_local_snapshot.py",
+                                "--server-allowlist-file", "private-servers.txt",
+                                "--expected-login-file", "private-login.txt"]), \
+             patch("pathlib.Path.read_text", side_effect=OSError("private path")):
+            with self.assertRaises(SystemExit) as caught:
+                main()
+        self.assertEqual(caught.exception.code, 2)
+
     def test_sanitized_read_only_snapshot_requires_separate_review(self):
         result = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC)
         item = result["xchief_mt5_demo"]
