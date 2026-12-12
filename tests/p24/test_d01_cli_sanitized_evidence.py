@@ -1,0 +1,82 @@
+"""D01 owner-local CLI happy-path contract, entirely synthetic and offline."""
+import contextlib
+import datetime as dt
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from scripts import d01_mt5_local_snapshot as collector
+
+
+class SyntheticTerminal:
+    def __init__(self):
+        self.initialized = False
+        self.shutdown_called = False
+        self.account_reads = 0
+
+    def initialize(self):
+        self.initialized = True
+        return True
+
+    def shutdown(self):
+        self.shutdown_called = True
+
+    def account_info(self):
+        self.account_reads += 1
+        return SimpleNamespace(login=918273, trade_mode=0, server="approved-demo")
+
+    def terminal_info(self):
+        return SimpleNamespace(connected=True)
+
+    def symbol_info_tick(self, symbol):
+        if symbol != "EURUSD":
+            raise AssertionError("unexpected symbol")
+        return SimpleNamespace(
+            bid=1.0800, ask=1.0802,
+            time=int(dt.datetime.now(dt.timezone.utc).timestamp())
+        )
+
+
+class LocalCliEvidenceTests(unittest.TestCase):
+    def test_owner_local_cli_emits_sanitized_read_only_evidence(self):
+        fake = SyntheticTerminal()
+        with tempfile.TemporaryDirectory() as folder:
+            allowlist = Path(folder) / "allowlist.txt"
+            identity = Path(folder) / "identity.txt"
+            allowlist.write_text("approved-demo\n", encoding="utf-8")
+            identity.write_text("918273\n", encoding="utf-8")
+            args = ["d01_mt5_local_snapshot.py",
+                    "--server-allowlist-file", str(allowlist),
+                    "--expected-login-file", str(identity)]
+            stdout = io.StringIO()
+            with patch.object(sys, "argv", args), \
+                 patch.dict(sys.modules, {"MetaTrader5": fake}), \
+                 contextlib.redirect_stdout(stdout):
+                collector.main()
+        self.assertTrue(fake.initialized)
+        self.assertTrue(fake.shutdown_called)
+        self.assertEqual(fake.account_reads, 2)
+        raw = stdout.getvalue()
+        self.assertNotIn("918273", raw)
+        self.assertNotIn("approved-demo", raw)
+        self.assertNotIn("identity.txt", raw)
+        item = json.loads(raw)["xchief_mt5_demo"]
+        self.assertEqual(item["account_trade_mode"], "ACCOUNT_TRADE_MODE_DEMO")
+        self.assertTrue(item["account_identity_matches_expected"])
+        self.assertTrue(item["session_identity_stable"])
+        self.assertEqual(item["quote_symbol"], "EURUSD")
+        self.assertTrue(item["terminal_connected"])
+        self.assertIn("+00:00", item["broker_tick_at_utc"])
+        self.assertFalse(item["credential_scope_verified"])
+        self.assertFalse(item["timestamp_origin_verified"])
+        self.assertFalse(item["emergency_stop_disengaged"])
+        self.assertEqual(item["evidence_reference"], "OWNER_LOCAL_UNREVIEWED")
+
+
+if __name__ == "__main__":
+    unittest.main()
