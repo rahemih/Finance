@@ -267,6 +267,14 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale"):
             snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: next(times))
 
+    def test_stalled_quote_read_blocks_even_if_tick_is_fresh(self):
+        # A newly timestamped quote cannot validate a long, unstable MT5 read.
+        times = iter((UTC, UTC + dt.timedelta(seconds=11)))
+        fresh_tick = int((UTC + dt.timedelta(seconds=10)).timestamp())
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: MT5 observation window exceeded"):
+            snapshot(FakeMT5(tick_time=fresh_tick), {"approved-demo"},
+                     clock=lambda: next(times), expected_login=101)
+
     def test_tick_during_observation_window_is_accepted_without_certifying_origin(self):
         times = iter((UTC, UTC + dt.timedelta(seconds=2)))
         during_call = int((UTC + dt.timedelta(seconds=1)).timestamp())
