@@ -70,10 +70,10 @@ class LocalSnapshotTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 2)
 
     def test_sanitized_read_only_snapshot_requires_separate_review(self):
-        result = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC)
+        result = snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: UTC, expected_login=101)
         item = result["xchief_mt5_demo"]
         self.assertEqual(item["account_trade_mode"], "ACCOUNT_TRADE_MODE_DEMO")
-        self.assertFalse(item["account_identity_matches_expected"])
+        self.assertTrue(item["account_identity_matches_expected"])
         self.assertFalse(item["credential_scope_verified"])
         self.assertFalse(item["emergency_stop_disengaged"])
         self.assertNotIn("login", str(result))
