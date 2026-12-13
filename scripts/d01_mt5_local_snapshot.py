@@ -18,7 +18,7 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
             or any(type(server) is not str or not server.strip()
                    for server in allowed_servers)):
         raise RuntimeError("BLOCKED: exact server allowlist invalid")
-    if expected_login is not None and (type(expected_login) is not int or expected_login <= 0):
+    if type(expected_login) is not int or expected_login <= 0:
         raise RuntimeError("BLOCKED: expected account identity invalid")
     now = clock or (lambda: dt.datetime.now(dt.timezone.utc))
     first = mt5.account_info()
@@ -27,7 +27,7 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
         raise RuntimeError("BLOCKED: account/terminal observation unavailable")
     if type(getattr(first, "login", None)) is not int or first.login <= 0:
         raise RuntimeError("BLOCKED: account identity unavailable")
-    if expected_login is not None and first.login != expected_login:
+    if first.login != expected_login:
         raise RuntimeError("BLOCKED: account identity does not match owner-local expectation")
     if type(getattr(first, "trade_mode", None)) is not int or first.trade_mode != 0:
         raise RuntimeError("BLOCKED: account is not MT5 DEMO")
@@ -96,7 +96,7 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
         "terminal_connected": True,
         "server_allowlist_verified": True,
         "session_identity_stable": True,
-        "account_identity_matches_expected": expected_login is not None and first.login == expected_login,
+        "account_identity_matches_expected": True,
         "quote_session_matches_account_observation": True,
         "emergency_stop_disengaged": False,
         "quote_symbol": "EURUSD",
