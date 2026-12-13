@@ -34,6 +34,49 @@ class FakeMT5:
 
 
 class LocalSnapshotTests(unittest.TestCase):
+    def test_owner_local_cli_emits_sanitized_read_only_evidence(self):
+        # Exercise the actual CLI boundary with synthetic MT5, not a broker.
+        import io
+        import json
+        import sys
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        from scripts.d01_mt5_local_snapshot import main
+
+        terminal = FakeMT5(tick_time=int(dt.datetime.now(dt.timezone.utc).timestamp()))
+        fake_module = SimpleNamespace(
+            initialize=lambda: True, shutdown=lambda: None,
+            account_info=terminal.account_info,
+            terminal_info=terminal.terminal_info,
+            symbol_info_tick=terminal.symbol_info_tick,
+        )
+        def private_read(path, *args, **kwargs):
+            if str(path) == "private-servers.txt":
+                return "approved-demo\n"
+            if str(path) == "private-login.txt":
+                return "101\n"
+            raise OSError("unexpected local path")
+
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["d01_mt5_local_snapshot.py",
+                          "--server-allowlist-file", "private-servers.txt",
+                          "--expected-login-file", "private-login.txt"]), \
+             patch("pathlib.Path.read_text", autospec=True, side_effect=private_read), \
+             patch.dict(sys.modules, {"MetaTrader5": fake_module}), \
+             redirect_stdout(output):
+            main()
+        payload = json.loads(output.getvalue())["xchief_mt5_demo"]
+        self.assertEqual(payload["account_trade_mode"], "ACCOUNT_TRADE_MODE_DEMO")
+        self.assertTrue(payload["account_identity_matches_expected"])
+        self.assertTrue(payload["terminal_connected"])
+        self.assertEqual(payload["quote_symbol"], "EURUSD")
+        self.assertIn("broker_tick_at_utc", payload)
+        self.assertIn("quote_received_at_utc", payload)
+        self.assertFalse(payload["credential_scope_verified"])
+        self.assertFalse(payload["timestamp_origin_verified"])
+        self.assertNotIn("101", output.getvalue())
+        self.assertNotIn("approved-demo", output.getvalue())
+
     def test_owner_local_cli_requires_private_expected_identity_file(self):
         # Argument validation must fail before importing MT5 or touching a venue.
         from unittest.mock import patch
