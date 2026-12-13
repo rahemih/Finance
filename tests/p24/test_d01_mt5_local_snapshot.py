@@ -174,6 +174,20 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
             snapshot(SecondServerDrift(), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_valid_allowlisted_server_switch_during_tick_is_blocked(self):
+        # Both server names may be allowed individually, but a session transition
+        # during quote collection must never produce a positive evidence snapshot.
+        class ServerSwitchMT5(FakeMT5):
+            def account_info(self):
+                account = super().account_info()
+                if self.calls == 2:
+                    account.server = "other-approved-demo"
+                return account
+
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: account switch or reconnect"):
+            snapshot(ServerSwitchMT5(), {"approved-demo", "other-approved-demo"},
+                     clock=lambda: UTC, expected_login=101)
+
     def test_missing_identity_or_connection_fields_fail_closed_on_both_reads(self):
         # Incomplete broker responses must never escape as AttributeError or evidence.
         for field in ("login", "server", "connected"):
