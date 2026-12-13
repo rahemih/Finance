@@ -77,6 +77,48 @@ class LocalSnapshotTests(unittest.TestCase):
         self.assertNotIn("101", output.getvalue())
         self.assertNotIn("approved-demo", output.getvalue())
 
+    def test_owner_local_cli_account_switch_fails_without_emitting_evidence(self):
+        # Exercise the actual CLI with a synthetic mid-read account switch.
+        # Neither an apparently valid first DEMO read nor a valid quote may
+        # produce an evidence payload after the account identity changes.
+        import io
+        import sys
+        from contextlib import redirect_stdout, redirect_stderr
+        from unittest.mock import patch
+        from scripts.d01_mt5_local_snapshot import main
+
+        terminal = FakeMT5(
+            switch=True,
+            tick_time=int(dt.datetime.now(dt.timezone.utc).timestamp()),
+        )
+        fake_module = SimpleNamespace(
+            initialize=lambda: True, shutdown=lambda: None,
+            account_info=terminal.account_info,
+            terminal_info=terminal.terminal_info,
+            symbol_info_tick=terminal.symbol_info_tick,
+        )
+        def private_read(path, *args, **kwargs):
+            if str(path) == "private-servers.txt":
+                return "approved-demo\\n"
+            if str(path) == "private-login.txt":
+                return "101\\n"
+            raise OSError("unexpected local path")
+
+        output, errors = io.StringIO(), io.StringIO()
+        with patch.object(sys, "argv", ["d01_mt5_local_snapshot.py",
+                          "--server-allowlist-file", "private-servers.txt",
+                          "--expected-login-file", "private-login.txt"]), \\
+             patch("pathlib.Path.read_text", autospec=True, side_effect=private_read), \\
+             patch.dict(sys.modules, {"MetaTrader5": fake_module}), \\
+             redirect_stdout(output), redirect_stderr(errors):
+            with self.assertRaises(SystemExit) as caught:
+                main()
+        self.assertEqual(caught.exception.code, 2)
+        self.assertEqual(output.getvalue(), "")
+        self.assertIn("BLOCKED: account switch", errors.getvalue())
+        for private_value in ("101", "202", "approved-demo"):
+            self.assertNotIn(private_value, errors.getvalue())
+
     def test_owner_local_cli_requires_private_expected_identity_file(self):
         # Argument validation must fail before importing MT5 or touching a venue.
         from unittest.mock import patch
