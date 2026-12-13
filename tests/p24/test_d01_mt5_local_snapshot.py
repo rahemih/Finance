@@ -2,7 +2,12 @@
 import datetime as dt
 import unittest
 from types import SimpleNamespace
-from scripts.d01_mt5_local_snapshot import snapshot
+from scripts.d01_mt5_local_snapshot import snapshot as _snapshot
+
+
+def snapshot(mt5, allowed_servers, *, expected_login=101, **kwargs):
+    """Use a fixed synthetic owner-local identity in offline test fixtures."""
+    return _snapshot(mt5, allowed_servers, expected_login=expected_login, **kwargs)
 
 UTC = dt.datetime(2026, 12, 10, 5, 0, tzinfo=dt.timezone.utc)
 
