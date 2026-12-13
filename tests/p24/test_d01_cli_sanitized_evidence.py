@@ -84,5 +84,38 @@ class LocalCliEvidenceTests(unittest.TestCase):
         self.assertTrue(errors)
 
 
+    def test_owner_local_cli_account_switch_fails_closed_without_evidence(self):
+        class SwitchedTerminal(SyntheticTerminal):
+            def account_info(self):
+                observed = super().account_info()
+                if self.account_reads == 2:
+                    observed.login = 918274
+                return observed
+
+        fake = SwitchedTerminal()
+        with tempfile.TemporaryDirectory() as folder:
+            allowlist = Path(folder) / "allowlist.txt"
+            identity = Path(folder) / "identity.txt"
+            allowlist.write_text("approved-demo\\n", encoding="utf-8")
+            identity.write_text("918273\\n", encoding="utf-8")
+            args = ["d01_mt5_local_snapshot.py",
+                    "--server-allowlist-file", str(allowlist),
+                    "--expected-login-file", str(identity)]
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with patch.object(sys, "argv", args), \\
+                 patch.dict(sys.modules, {"MetaTrader5": fake}), \\
+                 contextlib.redirect_stdout(stdout), \\
+                 contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as raised:
+                    collector.main()
+        self.assertNotEqual(raised.exception.code, 0)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertTrue(fake.shutdown_called)
+        self.assertEqual(fake.account_reads, 2)
+        self.assertIn("BLOCKED: account switch", stderr.getvalue())
+        for secret in ("918273", "918274", "approved-demo", "identity.txt"):
+            self.assertNotIn(secret, stderr.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
