@@ -152,5 +152,36 @@ class LocalCliEvidenceTests(unittest.TestCase):
             self.assertNotIn(secret, stderr.getvalue())
 
 
+    def test_owner_local_cli_stale_eurusd_tick_fails_closed(self):
+        class StaleTerminal(SyntheticTerminal):
+            def symbol_info_tick(self, symbol):
+                tick = super().symbol_info_tick(symbol)
+                tick.time -= 601
+                return tick
+
+        fake = StaleTerminal()
+        with tempfile.TemporaryDirectory() as folder:
+            allowlist = Path(folder) / "allowlist.txt"
+            identity = Path(folder) / "identity.txt"
+            allowlist.write_text("approved-demo\\n", encoding="utf-8")
+            identity.write_text("918273\\n", encoding="utf-8")
+            args = ["d01_mt5_local_snapshot.py",
+                    "--server-allowlist-file", str(allowlist),
+                    "--expected-login-file", str(identity)]
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with patch.object(sys, "argv", args), \\
+                 patch.dict(sys.modules, {"MetaTrader5": fake}), \\
+                 contextlib.redirect_stdout(stdout), \\
+                 contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as raised:
+                    collector.main()
+        self.assertNotEqual(raised.exception.code, 0)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertTrue(fake.shutdown_called)
+        self.assertIn("BLOCKED: stale, future or inconsistent broker tick", stderr.getvalue())
+        for secret in ("918273", "approved-demo", "identity.txt"):
+            self.assertNotIn(secret, stderr.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
