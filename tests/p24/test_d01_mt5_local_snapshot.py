@@ -34,6 +34,28 @@ class FakeMT5:
 
 
 class LocalSnapshotTests(unittest.TestCase):
+    def test_broker_observation_exceptions_do_not_disclose_private_values(self):
+        # MT5 Python bindings may include account/server details in exceptions.
+        # Fail closed with fixed messages at both initial and second reads.
+        for fail_at in ("initial", "quote", "second"):
+            class FailingMT5(FakeMT5):
+                def account_info(self):
+                    if fail_at == "initial" or (fail_at == "second" and self.calls == 1):
+                        raise RuntimeError("PRIVATE_LOGIN_101 PRIVATE_SERVER")
+                    return super().account_info()
+
+                def symbol_info_tick(self, symbol):
+                    if fail_at == "quote":
+                        raise RuntimeError("PRIVATE_LOGIN_101 PRIVATE_SERVER")
+                    return super().symbol_info_tick(symbol)
+
+            with self.subTest(fail_at=fail_at):
+                with self.assertRaises(RuntimeError) as caught:
+                    snapshot(FailingMT5(), {"approved-demo"}, clock=lambda: UTC)
+                self.assertIn("BLOCKED:", str(caught.exception))
+                self.assertNotIn("PRIVATE_LOGIN_101", str(caught.exception))
+                self.assertNotIn("PRIVATE_SERVER", str(caught.exception))
+
     def test_owner_local_cli_emits_sanitized_read_only_evidence(self):
         # Exercise the actual CLI boundary with synthetic MT5, not a broker.
         import io
