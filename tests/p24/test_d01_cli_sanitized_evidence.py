@@ -163,15 +163,15 @@ class LocalCliEvidenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             allowlist = Path(folder) / "allowlist.txt"
             identity = Path(folder) / "identity.txt"
-            allowlist.write_text("approved-demo\\n", encoding="utf-8")
-            identity.write_text("918273\\n", encoding="utf-8")
+            allowlist.write_text("approved-demo\n", encoding="utf-8")
+            identity.write_text("918273\n", encoding="utf-8")
             args = ["d01_mt5_local_snapshot.py",
                     "--server-allowlist-file", str(allowlist),
                     "--expected-login-file", str(identity)]
             stdout, stderr = io.StringIO(), io.StringIO()
-            with patch.object(sys, "argv", args), \\
-                 patch.dict(sys.modules, {"MetaTrader5": fake}), \\
-                 contextlib.redirect_stdout(stdout), \\
+            with patch.object(sys, "argv", args), \
+                 patch.dict(sys.modules, {"MetaTrader5": fake}), \
+                 contextlib.redirect_stdout(stdout), \
                  contextlib.redirect_stderr(stderr):
                 with self.assertRaises(SystemExit) as raised:
                     collector.main()
