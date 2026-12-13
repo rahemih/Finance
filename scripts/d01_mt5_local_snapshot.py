@@ -21,8 +21,11 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     if type(expected_login) is not int or expected_login <= 0:
         raise RuntimeError("BLOCKED: expected account identity invalid")
     now = clock or (lambda: dt.datetime.now(dt.timezone.utc))
-    first = mt5.account_info()
-    terminal = mt5.terminal_info()
+    try:
+        first = mt5.account_info()
+        terminal = mt5.terminal_info()
+    except Exception:
+        raise RuntimeError("BLOCKED: account/terminal observation failed") from None
     if first is None or terminal is None:
         raise RuntimeError("BLOCKED: account/terminal observation unavailable")
     if type(getattr(first, "login", None)) is not int or first.login <= 0:
@@ -39,9 +42,12 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     if (not isinstance(received, dt.datetime) or received.tzinfo is None
             or received.utcoffset() != dt.timedelta(0)):
         raise RuntimeError("BLOCKED: local UTC clock invalid")
-    tick = mt5.symbol_info_tick("EURUSD")
-    second = mt5.account_info()
-    terminal_after = mt5.terminal_info()
+    try:
+        tick = mt5.symbol_info_tick("EURUSD")
+        second = mt5.account_info()
+        terminal_after = mt5.terminal_info()
+    except Exception:
+        raise RuntimeError("BLOCKED: quote/session observation failed") from None
     if tick is None or second is None or terminal_after is None:
         raise RuntimeError("BLOCKED: quote/session observation unavailable")
     if (type(getattr(second, "login", None)) is not int or second.login <= 0
