@@ -263,9 +263,13 @@ class LocalSnapshotTests(unittest.TestCase):
                              expected_login=101)
 
     def test_quote_expiring_during_observation_is_blocked(self):
-        times = iter((UTC, UTC + dt.timedelta(seconds=301)))
+        # The observation remains within its 10-second limit; only the tick
+        # expires (299 seconds old at receipt, 301 seconds old at completion).
+        times = iter((UTC, UTC + dt.timedelta(seconds=2)))
+        expiring_tick = int((UTC - dt.timedelta(seconds=299)).timestamp())
         with self.assertRaisesRegex(RuntimeError, "BLOCKED: stale"):
-            snapshot(FakeMT5(), {"approved-demo"}, clock=lambda: next(times))
+            snapshot(FakeMT5(tick_time=expiring_tick), {"approved-demo"},
+                     clock=lambda: next(times))
 
     def test_stalled_quote_read_blocks_even_if_tick_is_fresh(self):
         # A newly timestamped quote cannot validate a long, unstable MT5 read.
