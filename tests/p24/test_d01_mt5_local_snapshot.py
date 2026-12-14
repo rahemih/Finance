@@ -574,6 +574,24 @@ class LocalSnapshotTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "BLOCKED: broker tick timestamp out of range"):
                     snapshot(FakeMT5(tick_time=timestamp), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_mutable_account_object_login_switch_fails_closed(self):
+        # Some MT5 adapters reuse the same mutable object across reads.
+        class ReusedAccountMT5(FakeMT5):
+            def __init__(self):
+                super().__init__()
+                self.shared = SimpleNamespace(trade_mode=0, server="approved-demo", login=101)
+
+            def account_info(self):
+                return self.shared
+
+            def symbol_info_tick(self, symbol):
+                tick = super().symbol_info_tick(symbol)
+                self.shared.login = 202
+                return tick
+
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: account switch"):
+            snapshot(ReusedAccountMT5(), {"approved-demo"}, clock=lambda: UTC)
+
     def test_fail_closed_cases(self):
         cases = [
             (FakeMT5(mode=2), {"approved-demo"}),
