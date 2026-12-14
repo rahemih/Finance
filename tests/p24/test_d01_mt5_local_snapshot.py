@@ -283,6 +283,32 @@ class LocalSnapshotTests(unittest.TestCase):
         self.assertFalse(getattr(terminal, "quote_requested", False))
         self.assertEqual(terminal.calls, 1)
 
+    def test_mutable_mt5_account_object_cannot_mask_mid_read_switch(self):
+        # Some adapters may reuse/mutate the same account-info object. The
+        # second observation must independently match the owner expectation.
+        class ReusedAccountMT5(FakeMT5):
+            def __init__(self, *, switch_server=False):
+                super().__init__()
+                self.shared = SimpleNamespace(
+                    trade_mode=0, server="approved-demo", login=101)
+                self.switch_server = switch_server
+
+            def account_info(self):
+                self.calls += 1
+                if self.calls == 2:
+                    if self.switch_server:
+                        self.shared.server = "unapproved-production"
+                    else:
+                        self.shared.login = 202
+                return self.shared
+
+        for switch_server in (False, True):
+            with self.subTest(switch_server=switch_server):
+                with self.assertRaisesRegex(RuntimeError, "BLOCKED: account switch"):
+                    snapshot(ReusedAccountMT5(switch_server=switch_server),
+                             {"approved-demo"}, clock=lambda: UTC,
+                             expected_login=101)
+
     def test_invalid_identity_on_second_observation_is_blocked(self):
         class DriftMT5(FakeMT5):
             def account_info(self):
