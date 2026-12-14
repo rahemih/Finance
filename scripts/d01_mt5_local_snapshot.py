@@ -40,6 +40,7 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
         raise RuntimeError("BLOCKED: disconnected or server not allowlisted")
     # Freeze initial server: MT5 wrappers may reuse a mutable account object.
     initial_server = first.server
+    initial_login = first.login
     received = now()
     if (not isinstance(received, dt.datetime) or received.tzinfo is None
             or received.utcoffset() != dt.timedelta(0)):
@@ -53,7 +54,7 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     if tick is None or second is None or terminal_after is None:
         raise RuntimeError("BLOCKED: quote/session observation unavailable")
     if (type(getattr(second, "login", None)) is not int or second.login <= 0
-            or first.login != second.login or second.login != expected_login
+            or initial_login != second.login or second.login != expected_login
             or type(getattr(second, "server", None)) is not str
             or not second.server.strip() or initial_server != second.server
             or second.server not in allowed_servers
