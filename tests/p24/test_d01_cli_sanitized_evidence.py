@@ -183,5 +183,35 @@ class LocalCliEvidenceTests(unittest.TestCase):
             self.assertNotIn(secret, stderr.getvalue())
 
 
+    def test_shutdown_exception_blocks_evidence_and_redacts_private_details(self):
+        class ShutdownFailure(SyntheticTerminal):
+            def shutdown(self):
+                self.shutdown_called = True
+                raise RuntimeError("private 918273 approved-demo")
+
+        fake = ShutdownFailure()
+        with tempfile.TemporaryDirectory() as folder:
+            allowlist = Path(folder) / "allowlist.txt"
+            identity = Path(folder) / "identity.txt"
+            allowlist.write_text("approved-demo\n", encoding="utf-8")
+            identity.write_text("918273\n", encoding="utf-8")
+            args = ["d01_mt5_local_snapshot.py",
+                    "--server-allowlist-file", str(allowlist),
+                    "--expected-login-file", str(identity)]
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with patch.object(sys, "argv", args), \
+                 patch.dict(sys.modules, {"MetaTrader5": fake}), \
+                 contextlib.redirect_stdout(stdout), \
+                 contextlib.redirect_stderr(stderr):
+                with self.assertRaises(SystemExit) as raised:
+                    collector.main()
+        self.assertNotEqual(raised.exception.code, 0)
+        self.assertTrue(fake.shutdown_called)
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("terminal shutdown failed", stderr.getvalue())
+        for secret in ("918273", "approved-demo", "identity.txt"):
+            self.assertNotIn(secret, stderr.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()
