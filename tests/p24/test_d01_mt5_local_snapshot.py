@@ -152,9 +152,9 @@ class LocalSnapshotTests(unittest.TestCase):
 
         def private_read(path, *args, **kwargs):
             if str(path) == "private-servers.txt":
-                return "approved-demo\\n"
+                return "approved-demo\n"
             if str(path) == "private-login.txt":
-                return "101\\n"
+                return "101\n"
             raise OSError("unexpected local path")
 
         def unsafe_initialize():
@@ -164,9 +164,9 @@ class LocalSnapshotTests(unittest.TestCase):
         output, errors = io.StringIO(), io.StringIO()
         with patch.object(sys, "argv", ["d01_mt5_local_snapshot.py",
                           "--server-allowlist-file", "private-servers.txt",
-                          "--expected-login-file", "private-login.txt"]), \\
-             patch("pathlib.Path.read_text", autospec=True, side_effect=private_read), \\
-             patch.dict(sys.modules, {"MetaTrader5": fake_module}), \\
+                          "--expected-login-file", "private-login.txt"]), \
+             patch("pathlib.Path.read_text", autospec=True, side_effect=private_read), \
+             patch.dict(sys.modules, {"MetaTrader5": fake_module}), \
              redirect_stdout(output), redirect_stderr(errors):
             with self.assertRaises(SystemExit) as caught:
                 main()
