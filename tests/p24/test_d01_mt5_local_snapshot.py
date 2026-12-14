@@ -141,6 +141,41 @@ class LocalSnapshotTests(unittest.TestCase):
         for private_value in ("101", "202", "approved-demo"):
             self.assertNotIn(private_value, errors.getvalue())
 
+    def test_mt5_initialize_exception_is_sanitized_without_evidence(self):
+        # The installed MT5 binding may raise an exception containing private
+        # terminal/account details before any account observation is possible.
+        import io
+        import sys
+        from contextlib import redirect_stdout, redirect_stderr
+        from unittest.mock import patch
+        from scripts.d01_mt5_local_snapshot import main
+
+        def private_read(path, *args, **kwargs):
+            if str(path) == "private-servers.txt":
+                return "approved-demo\\n"
+            if str(path) == "private-login.txt":
+                return "101\\n"
+            raise OSError("unexpected local path")
+
+        def unsafe_initialize():
+            raise RuntimeError("PRIVATE_LOGIN_101 PRIVATE_SERVER")
+
+        fake_module = SimpleNamespace(initialize=unsafe_initialize)
+        output, errors = io.StringIO(), io.StringIO()
+        with patch.object(sys, "argv", ["d01_mt5_local_snapshot.py",
+                          "--server-allowlist-file", "private-servers.txt",
+                          "--expected-login-file", "private-login.txt"]), \\
+             patch("pathlib.Path.read_text", autospec=True, side_effect=private_read), \\
+             patch.dict(sys.modules, {"MetaTrader5": fake_module}), \\
+             redirect_stdout(output), redirect_stderr(errors):
+            with self.assertRaises(SystemExit) as caught:
+                main()
+        self.assertEqual(caught.exception.code, 2)
+        self.assertEqual(output.getvalue(), "")
+        self.assertIn("terminal initialization failed", errors.getvalue())
+        for secret in ("PRIVATE_LOGIN_101", "PRIVATE_SERVER", "approved-demo"):
+            self.assertNotIn(secret, errors.getvalue())
+
     def test_owner_local_cli_requires_private_expected_identity_file(self):
         # Argument validation must fail before importing MT5 or touching a venue.
         from unittest.mock import patch
