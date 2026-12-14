@@ -142,7 +142,11 @@ def main():
         import MetaTrader5 as mt5
     except ImportError:
         parser.error("MetaTrader5 must be installed locally on Windows")
-    if not mt5.initialize():
+    try:
+        initialized = mt5.initialize()
+    except Exception:
+        parser.error("authorized MT5 terminal initialization failed; no login attempted")
+    if not initialized:
         parser.error("authorized MT5 terminal unavailable; no login attempted")
     try:
         result = snapshot(mt5, allowed, expected_login=expected_login)
