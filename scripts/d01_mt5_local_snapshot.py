@@ -51,8 +51,10 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     if tick is None or second is None or terminal_after is None:
         raise RuntimeError("BLOCKED: quote/session observation unavailable")
     if (type(getattr(second, "login", None)) is not int or second.login <= 0
-            or first.login != second.login or type(getattr(second, "server", None)) is not str
+            or first.login != second.login or second.login != expected_login
+            or type(getattr(second, "server", None)) is not str
             or not second.server.strip() or first.server != second.server
+            or second.server not in allowed_servers
             or type(getattr(second, "trade_mode", None)) is not int or second.trade_mode != 0
             or type(getattr(terminal_after, "connected", None)) is not bool or not terminal_after.connected):
         raise RuntimeError("BLOCKED: account switch or reconnect during observation")
