@@ -38,6 +38,8 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
             or type(getattr(first, "server", None)) is not str or not first.server.strip()
             or first.server not in allowed_servers):
         raise RuntimeError("BLOCKED: disconnected or server not allowlisted")
+    # Freeze initial server: MT5 wrappers may reuse a mutable account object.
+    initial_server = first.server
     received = now()
     if (not isinstance(received, dt.datetime) or received.tzinfo is None
             or received.utcoffset() != dt.timedelta(0)):
@@ -53,7 +55,7 @@ def snapshot(mt5, allowed_servers, *, clock=None, expected_login=None):
     if (type(getattr(second, "login", None)) is not int or second.login <= 0
             or first.login != second.login or second.login != expected_login
             or type(getattr(second, "server", None)) is not str
-            or not second.server.strip() or first.server != second.server
+            or not second.server.strip() or initial_server != second.server
             or second.server not in allowed_servers
             or type(getattr(second, "trade_mode", None)) is not int or second.trade_mode != 0
             or type(getattr(terminal_after, "connected", None)) is not bool or not terminal_after.connected):
