@@ -574,6 +574,26 @@ class LocalSnapshotTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "BLOCKED: broker tick timestamp out of range"):
                     snapshot(FakeMT5(tick_time=timestamp), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_mutable_account_object_server_switch_between_allowlisted_servers_blocks(self):
+        # A reused mutable account object must not hide a server transition,
+        # even when both server names are individually approved for DEMO.
+        class ReusedAccountMT5(FakeMT5):
+            def __init__(self):
+                super().__init__()
+                self.shared = SimpleNamespace(trade_mode=0, server="approved-demo", login=101)
+
+            def account_info(self):
+                return self.shared
+
+            def symbol_info_tick(self, symbol):
+                tick = super().symbol_info_tick(symbol)
+                self.shared.server = "second-approved-demo"
+                return tick
+
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: account switch or reconnect"):
+            snapshot(ReusedAccountMT5(), {"approved-demo", "second-approved-demo"},
+                     clock=lambda: UTC)
+
     def test_mutable_account_object_login_switch_fails_closed(self):
         # Some MT5 adapters reuse the same mutable object across reads.
         class ReusedAccountMT5(FakeMT5):
