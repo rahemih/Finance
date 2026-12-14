@@ -342,6 +342,23 @@ class LocalSnapshotTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "BLOCKED"):
             snapshot(SecondServerDrift(), {"approved-demo"}, clock=lambda: UTC)
 
+    def test_reused_mutable_account_object_server_switch_between_allowed_servers_blocks(self):
+        # Both server names are approved, but the session must remain unchanged.
+        class ReusedAccountMT5(FakeMT5):
+            def __init__(self):
+                super().__init__()
+                self.shared = SimpleNamespace(login=101, trade_mode=0, server="approved-demo")
+
+            def account_info(self):
+                self.calls += 1
+                if self.calls == 2:
+                    self.shared.server = "other-approved-demo"
+                return self.shared
+
+        with self.assertRaisesRegex(RuntimeError, "BLOCKED: account switch or reconnect"):
+            snapshot(ReusedAccountMT5(), {"approved-demo", "other-approved-demo"},
+                     clock=lambda: UTC)
+
     def test_valid_allowlisted_server_switch_during_tick_is_blocked(self):
         # Both server names may be allowed individually, but a session transition
         # during quote collection must never produce a positive evidence snapshot.
