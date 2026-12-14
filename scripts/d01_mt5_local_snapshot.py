@@ -150,11 +150,15 @@ def main():
         parser.error("authorized MT5 terminal unavailable; no login attempted")
     try:
         result = snapshot(mt5, allowed, expected_login=expected_login)
-        print(json.dumps(result, indent=2))
     except RuntimeError as exc:
         parser.error(str(exc))
     finally:
-        mt5.shutdown()
+        try:
+            mt5.shutdown()
+        except Exception:
+            parser.error("authorized MT5 terminal shutdown failed")
+    # Publish evidence only after the local terminal has shut down cleanly.
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":
