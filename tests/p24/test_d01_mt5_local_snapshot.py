@@ -641,5 +641,39 @@ class LocalSnapshotTests(unittest.TestCase):
                     snapshot(mt5, allowlist, clock=lambda: UTC)
 
 
+    def test_broker_millisecond_timestamp_must_match_epoch_seconds(self):
+        class MillisecondMT5(FakeMT5):
+            def __init__(self, time_msc):
+                super().__init__(tick_time=1796878800)
+                self.time_msc = time_msc
+
+            def symbol_info_tick(self, symbol):
+                tick = super().symbol_info_tick(symbol)
+                tick.time_msc = self.time_msc
+                return tick
+
+        # Exact millisecond/second agreement is accepted as a read-only snapshot.
+        accepted = MillisecondMT5(1796878800123)
+        item = snapshot(
+            accepted, {"approved-demo"},
+            clock=lambda: dt.datetime.fromtimestamp(
+                1796878800.5, tz=dt.timezone.utc),
+        )["xchief_mt5_demo"]
+        self.assertEqual(item["broker_tick_at_utc"],
+                         "2026-12-10T05:00:00.123000+00:00")
+
+        # A millisecond timestamp from a different second must never be
+        # silently truncated to the integer-second timestamp.
+        rejected = MillisecondMT5(1796878801123)
+        with self.assertRaisesRegex(
+                RuntimeError,
+                "BLOCKED: broker tick millisecond timestamp inconsistent"):
+            snapshot(
+                rejected, {"approved-demo"},
+                clock=lambda: dt.datetime.fromtimestamp(
+                    1796878800.5, tz=dt.timezone.utc),
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
