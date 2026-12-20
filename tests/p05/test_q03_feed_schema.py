@@ -218,5 +218,40 @@ class QuoteSchemaTests(unittest.TestCase):
                 self.assertEqual(parse_toobit_public_book_ticker(raw), Quarantined(reason))
 
 
+
+    def test_toobit_public_book_ticker_quarantines_hostile_mappings(self):
+        base = {"t": 1700000000123, "s": "BTCUSDT", "b": "42000.10",
+                "bq": "0.25", "a": "42000.20", "aq": "0.40"}
+
+        class RaisingKeys(Mapping):
+            def __iter__(self):
+                raise RuntimeError("untrusted key iteration")
+            def __len__(self):
+                return 6
+            def __getitem__(self, key):
+                return base[key]
+
+        class RaisingLength(Mapping):
+            def __iter__(self):
+                return iter(base)
+            def __len__(self):
+                raise RuntimeError("untrusted mapping length")
+            def __getitem__(self, key):
+                return base[key]
+
+        class RaisingLookup(Mapping):
+            def __iter__(self):
+                return iter(base)
+            def __len__(self):
+                return len(base)
+            def __getitem__(self, key):
+                raise RuntimeError("untrusted field lookup")
+
+        for raw in (RaisingKeys(), RaisingLength(), RaisingLookup()):
+            with self.subTest(mapping=type(raw).__name__):
+                self.assertEqual(parse_toobit_public_book_ticker(raw),
+                                 Quarantined("invalid_fields"))
+
+
 if __name__ == "__main__":
     unittest.main()
