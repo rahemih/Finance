@@ -81,7 +81,7 @@ def parse_toobit_public_book_ticker(raw: object) -> Quote | Quarantined:
         for key in ("bq", "aq"):
             value = raw[key]
             if type(value) is not str or not re.fullmatch(
-                    r"[0-9]{1,18}(?:\\.[0-9]{1,18})?", value):
+                    r"[0-9]{1,18}(?:\.[0-9]{1,18})?", value):
                 return Quarantined("invalid_quantity")
             quantity = Decimal(value)
             if not quantity.is_finite() or quantity <= 0:
