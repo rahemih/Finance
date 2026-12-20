@@ -183,6 +183,23 @@ class QuoteSchemaTests(unittest.TestCase):
                          ("toobit_public", "BTCUSDT", "42000.10", "42000.20", 1700000000123))
         self.assertEqual(raw, before)
 
+    def test_toobit_public_rest_array_response_accepts_exactly_one_row(self):
+        row = {"t": 1700000000123, "s": "BTCUSDT", "b": "42000.10",
+               "bq": "0.25", "a": "42000.20", "aq": "0.40"}
+        result = parse_toobit_public_book_ticker([row])
+        self.assertIsInstance(result, Quote)
+        self.assertEqual((result.venue, result.symbol, result.timestamp_ms),
+                         ("toobit_public", "BTCUSDT", 1700000000123))
+        self.assertEqual(row["b"], "42000.10")
+
+    def test_toobit_public_rest_array_rejects_empty_or_ambiguous_rows(self):
+        row = {"t": 1700000000123, "s": "BTCUSDT", "b": "42000.10",
+               "bq": "0.25", "a": "42000.20", "aq": "0.40"}
+        self.assertEqual(parse_toobit_public_book_ticker([]),
+                         Quarantined("invalid_response_cardinality"))
+        self.assertEqual(parse_toobit_public_book_ticker([row, row]),
+                         Quarantined("invalid_response_cardinality"))
+
     def test_toobit_public_book_ticker_rejects_wrong_symbol_shape_and_empty_side(self):
         base = {"t": 1700000000123, "s": "BTCUSDT", "b": "42000.10",
                 "bq": "0.25", "a": "42000.20", "aq": "0.40"}
