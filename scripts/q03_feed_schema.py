@@ -60,3 +60,39 @@ def _parse_quote_mapping(raw: object) -> Quote | Quarantined:
     if prices[0] > prices[1]:
         return Quarantined("crossed_market")
     return Quote(venue, symbol, prices[0], prices[1], timestamp)
+
+
+
+def parse_toobit_public_book_ticker(raw: object) -> Quote | Quarantined:
+    """Parse Toobit's public SPOT bookTicker shape for BTCUSDT only.
+
+    This is unauthenticated market-data evidence only. It cannot establish
+    account mode, demo routing, order capability or an owner order receipt.
+    """
+    try:
+        if not isinstance(raw, Mapping):
+            return Quarantined("invalid_shape")
+        if len(raw) != 6 or set(raw) != {"t", "s", "b", "bq", "a", "aq"}:
+            return Quarantined("invalid_fields")
+        if type(raw["s"]) is not str or raw["s"] != "BTCUSDT":
+            return Quarantined("invalid_identity")
+        # A book side with no positive displayed quantity is not a usable
+        # two-sided public quote for this read-only display contract.
+        for key in ("bq", "aq"):
+            value = raw[key]
+            if type(value) is not str or not re.fullmatch(
+                    r"[0-9]{1,18}(?:\\.[0-9]{1,18})?", value):
+                return Quarantined("invalid_quantity")
+            quantity = Decimal(value)
+            if not quantity.is_finite() or quantity <= 0:
+                return Quarantined("invalid_quantity")
+        return parse_quote({
+            "venue": "toobit_public",
+            "symbol": raw["s"],
+            "bid": raw["b"],
+            "ask": raw["a"],
+            "timestamp_ms": raw["t"],
+        })
+    except Exception:
+        # Treat malformed or hostile response mappings as quarantined data.
+        return Quarantined("invalid_fields")
