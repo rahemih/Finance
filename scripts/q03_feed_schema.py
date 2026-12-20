@@ -64,12 +64,21 @@ def _parse_quote_mapping(raw: object) -> Quote | Quarantined:
 
 
 def parse_toobit_public_book_ticker(raw: object) -> Quote | Quarantined:
-    """Parse Toobit's public SPOT bookTicker shape for BTCUSDT only.
+    """Parse one Toobit public SPOT bookTicker response for BTCUSDT only.
+
+    The documented REST endpoint returns an array. Accept exactly one row
+    (the caller must request BTCUSDT); reject empty or multi-row responses
+    rather than guessing which market observation to display. A single
+    mapping remains accepted for callers that already selected one row.
 
     This is unauthenticated market-data evidence only. It cannot establish
     account mode, demo routing, order capability or an owner order receipt.
     """
     try:
+        if type(raw) is list:
+            if len(raw) != 1:
+                return Quarantined("invalid_response_cardinality")
+            raw = raw[0]
         if not isinstance(raw, Mapping):
             return Quarantined("invalid_shape")
         if len(raw) != 6 or set(raw) != {"t", "s", "b", "bq", "a", "aq"}:
