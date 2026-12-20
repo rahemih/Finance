@@ -1,7 +1,7 @@
 """Q03 deterministic, synthetic-only validation tests."""
 import unittest
 from collections.abc import Mapping
-from scripts.q03_feed_schema import Quote, Quarantined, parse_quote
+from scripts.q03_feed_schema import Quote, Quarantined, parse_quote, parse_toobit_public_book_ticker
 
 
 BASE = {"venue": "synthetic", "symbol": "EURUSD", "bid": "1.0100", "ask": "1.0102", "timestamp_ms": 123456789}
@@ -168,6 +168,37 @@ class QuoteSchemaTests(unittest.TestCase):
                     self.assertIsInstance(parse_quote(value), Quote)
                 else:
                     self.assertEqual(parse_quote(value), Quarantined(reason))
+
+
+    def test_toobit_public_btcusdt_book_ticker_is_read_only_and_deterministic(self):
+        raw = {"t": 1700000000123, "s": "BTCUSDT", "b": "42000.10",
+               "bq": "0.25", "a": "42000.20", "aq": "0.40"}
+        before = raw.copy()
+        first = parse_toobit_public_book_ticker(raw)
+        second = parse_toobit_public_book_ticker(raw)
+        self.assertIsInstance(first, Quote)
+        self.assertEqual(first, second)
+        self.assertEqual((first.venue, first.symbol, str(first.bid), str(first.ask),
+                          first.timestamp_ms),
+                         ("toobit_public", "BTCUSDT", "42000.10", "42000.20", 1700000000123))
+        self.assertEqual(raw, before)
+
+    def test_toobit_public_book_ticker_rejects_wrong_symbol_shape_and_empty_side(self):
+        base = {"t": 1700000000123, "s": "BTCUSDT", "b": "42000.10",
+                "bq": "0.25", "a": "42000.20", "aq": "0.40"}
+        cases = (
+            ({**base, "s": "BTC-SWAP-USDT"}, "invalid_identity"),
+            ({**base, "s": "btcusdt"}, "invalid_identity"),
+            ({**base, "bq": "0"}, "invalid_quantity"),
+            ({**base, "aq": "NaN"}, "invalid_quantity"),
+            ({**base, "t": True}, "invalid_timestamp"),
+            ({**base, "a": "42000.00"}, "crossed_market"),
+            ({k: v for k, v in base.items() if k != "aq"}, "invalid_fields"),
+            ({**base, "apiKey": "must-not-be-accepted"}, "invalid_fields"),
+        )
+        for raw, reason in cases:
+            with self.subTest(reason=reason, raw=raw):
+                self.assertEqual(parse_toobit_public_book_ticker(raw), Quarantined(reason))
 
 
 if __name__ == "__main__":
